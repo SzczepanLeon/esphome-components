@@ -48,11 +48,14 @@ void Meter::dump_config() {
 
   std::string id = this->get_id();
   std::string driver = this->get_driver();
-  std::string key = this->get_key();
 
   ESP_LOGCONFIG(TAG, "  ID: 0x%s", id.c_str());
   ESP_LOGCONFIG(TAG, "  Driver: %s", driver.c_str());
-  ESP_LOGCONFIG(TAG, "  Key: %s", key.c_str());
+  // Logs are often shared when asking for help, so never print the key itself.
+  ESP_LOGCONFIG(TAG, "  Key: %s",
+                this->meter->meterKeys()->hasConfidentialityKey()
+                    ? "set"
+                    : "not-encrypted");
 }
 
 std::string Meter::get_id() {
