@@ -114,7 +114,12 @@ void Radio::receive_frame() {
 
   auto packet = std::make_unique<Packet>();
 
-  if (!this->radio->read_in_task(packet->rx_data_ptr(), packet->rx_capacity(), 0)) {
+  // rx_capacity() grows the buffer to its capacity, and rx_data_ptr() points
+  // at its end, so the pointer must be taken first. As two arguments of one
+  // call their evaluation order would be unspecified.
+  uint8_t *data = packet->rx_data_ptr();
+  size_t capacity = packet->rx_capacity();
+  if (!this->radio->read_in_task(data, capacity, 0)) {
     this->radio->restart_rx();
     return;
   }
@@ -124,7 +129,9 @@ void Radio::receive_frame() {
     return;
   }
 
-  if (!this->radio->read_in_task(packet->rx_data_ptr(), packet->rx_capacity(), 3)) {
+  data = packet->rx_data_ptr();
+  capacity = packet->rx_capacity();
+  if (!this->radio->read_in_task(data, capacity, 3)) {
     this->radio->restart_rx();
     return;
   }
