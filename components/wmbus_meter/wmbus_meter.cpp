@@ -115,7 +115,7 @@ void Meter::handle_frame(wmbus_radio::Frame *frame) {
   }
 }
 
-std::string Meter::as_json(bool pretty_print) {
+std::string Meter::as_json(bool pretty_print) const {
   std::string json;
   if (this->meter == nullptr)
     return json;
