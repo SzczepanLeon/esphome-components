@@ -21,7 +21,7 @@ public:
 
   void on_telegram(std::function<void()> &&callback);
 
-  std::string as_json(bool pretty_print = false);
+  std::string as_json(bool pretty_print = false) const;
   optional<std::string> get_string_field(std::string field_name);
   optional<float> get_numeric_field(std::string field_name);
 
