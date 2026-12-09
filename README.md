@@ -262,3 +262,22 @@ In order to pull latest wmbusmeters code run:
 ```bash
 git subtree pull --prefix components/wmbus_common https://github.com/wmbusmeters/wmbusmeters.git <REF> --squash
 ```
+
+## Driver tests
+
+The drivers in `components/wmbus_common` carry the test telegrams from
+wmbusmeters as `// Test:` comment blocks. They can be run on a PC (Linux or
+macOS, no ESP32 needed): the library is built for the host with a tiny stub of
+`esphome/core/log.h`, and each telegram is decoded and compared with the
+expected JSON and default fields.
+
+```
+make -C tests/host test                 # all drivers
+make -C tests/host test ARGS=hydrus     # one driver
+```
+
+CI runs the same on every change to `components/wmbus_common`. Failures in the
+drivers listed in `tests/checked_drivers.txt` fail the build; other drivers'
+failures are only reported (their test data is from a newer wmbusmeters core).
+Set `WMBUS_TEST_VERBOSE=1` to see the library's log output. On macOS, if the
+compiler cannot find system headers, run `export SDKROOT=$(xcrun --show-sdk-path)`.
