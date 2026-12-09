@@ -599,6 +599,8 @@ void MeterCommonImplementation::triggerUpdate(Telegram *t) {
 
 std::string findField(std::string key,
                       std::vector<std::string> *extra_constant_fields) {
+  if (extra_constant_fields == nullptr)
+    return "";
   key = key + "=";
   for (std::string ecf : *extra_constant_fields) {
     if (startsWith(ecf, key)) {
@@ -1238,9 +1240,10 @@ void MeterCommonImplementation::createMeterEnv(
   for (std::string add_json : meterExtraConstantFields()) {
     envs->push_back(std::string("METER_") + add_json);
   }
-  for (std::string extra_field : *extra_constant_fields) {
-    envs->push_back(std::string("METER_") + extra_field);
-  }
+  if (extra_constant_fields)
+    for (std::string extra_field : *extra_constant_fields) {
+      envs->push_back(std::string("METER_") + extra_field);
+    }
 }
 
 void MeterCommonImplementation::printMeter(
