@@ -38,6 +38,8 @@ namespace
         di.addDetection(MANUFACTURER_HYD,  0x06,  0x8b);
         di.addDetection(MANUFACTURER_DME,  0x06,  0x70);
         di.addDetection(MANUFACTURER_DME,  0x16,  0x70);
+        di.addDetection(MANUFACTURER_DME,  0x07,  0x75);
+        di.addDetection(MANUFACTURER_DME,  0x07,  0x61);
 
         di.setConstructor([](MeterInfo& mi, DriverInfo& di){ return std::shared_ptr<Meter>(new Driver(mi, di)); });
     });
@@ -47,10 +49,29 @@ namespace
         addOptionalLibraryFields("operating_time_h,actuality_duration_s,meter_datetime,customer");
         addOptionalLibraryFields("flow_temperature_c,external_temperature_c");
 
-        addStringField(
+        addStringFieldWithExtractorAndLookup(
             "status",
             "Status of meter.",
-            PrintProperty::STATUS_FIELD | PrintProperty::INCLUDE_TPL_STATUS);
+            PrintProperty::STATUS_FIELD | PrintProperty::INCLUDE_TPL_STATUS,
+            FieldMatcher::build()
+            .set(MeasurementType::Instantaneous)
+            .set(VIFRange::ErrorFlags),
+            Translate::Lookup(
+                {
+                    {
+                        {
+                            "ERROR_FLAGS",
+                            Translate::MapType::BitToString,
+                            // Only the lower 16 bits are error bits. Hydrus 2.0
+                            // meters also set informational upper bits
+                            // (e.g. 0x08000000), which must not show up as errors.
+                            AlwaysTrigger, MaskBits(0xffff),
+                            "OK",
+                            {
+                            }
+                        },
+                    },
+                }));
 
         addNumericFieldWithExtractor(
             "total",
@@ -157,6 +178,68 @@ namespace
             .set(MeasurementType::Instantaneous)
             .set(VIFRange::RemainingBattery),
             Unit::Year);
+
+        addNumericFieldWithExtractor(
+            "backward",
+            "Total reverse / backward water volume.",
+            DEFAULT_PRINT_PROPERTIES,
+            Quantity::Volume,
+            VifScaling::Auto, DifSignedness::Signed,
+            FieldMatcher::build()
+            .set(MeasurementType::Instantaneous)
+            .set(VIFRange::Volume)
+            .add(VIFCombinable::BackwardFlow)
+            );
+
+        addNumericFieldWithExtractor(
+            "min_flow",
+            "Minimum recorded water flow during period.",
+            DEFAULT_PRINT_PROPERTIES,
+            Quantity::Flow,
+            VifScaling::Auto, DifSignedness::Signed,
+            FieldMatcher::build()
+            .set(MeasurementType::Minimum)
+            .set(VIFRange::VolumeFlow)
+            .set(StorageNr(8))
+            );
+
+        addNumericFieldWithExtractor(
+            "max_flow",
+            "Maximum recorded water flow during period.",
+            DEFAULT_PRINT_PROPERTIES,
+            Quantity::Flow,
+            VifScaling::Auto, DifSignedness::Signed,
+            FieldMatcher::build()
+            .set(MeasurementType::Maximum)
+            .set(VIFRange::VolumeFlow)
+            .set(StorageNr(8))
+            );
+
+        // Hydrus 2.0 stores the value at the end of last month in storage 8
+        // (older Hydrus use storage 3, see above).
+        addNumericFieldWithExtractor(
+            "target",
+            "Total water consumption recorded at target date.",
+            DEFAULT_PRINT_PROPERTIES,
+            Quantity::Volume,
+            VifScaling::Auto, DifSignedness::Signed,
+            FieldMatcher::build()
+            .set(MeasurementType::Instantaneous)
+            .set(VIFRange::Volume)
+            .set(StorageNr(8))
+            );
+
+        addNumericFieldWithExtractor(
+            "target",
+            "Historical billing/target date.",
+            DEFAULT_PRINT_PROPERTIES,
+            Quantity::PointInTime,
+            VifScaling::Auto, DifSignedness::Signed,
+            FieldMatcher::build()
+            .set(MeasurementType::Instantaneous)
+            .set(VIFRange::DateTime)
+            .set(StorageNr(8))
+            );
     }
 }
 
@@ -196,5 +279,29 @@ namespace
 // {"_":"telegram","at_date": "2022-12-31","target_datetime": "2023-09-30 23:59","flow_m3h": -0.002,"flow_temperature_c": 19.3,"id": "64641820","media": "water","meter": "hydrus","name": "HydrusFoo","remaining_battery_life_y": 9.240436,"status": "OK","timestamp": "1111-11-11T11:11:11Z","total_at_date_m3":244.623,"target_m3": 294.128,"total_m3": 296.789,"total_tariff1_at_date_m3": 0,"total_tariff2_at_date_m3": 244.623}
 // |HydrusFoo;64641820;296.789;244.623;OK;1111-11-11 11:11.11
 
+
+// Test: Hydrus20 hydrus 86715606 NOKEY
+// Comment: Diehl Hydrus 2.0 full telegram (DME,76,07): backward volume, min/max flow and month-end value/date in storage 8
+// telegram=|6344A5110656718676078C00AE900F002C2593B30F00610CCB29615532257A99004107102F2F_0C13921920000B3B0000000A5A96010A6622020C933C0000000084046D3B375F388C041341102000AB043B0000009B043B72170004FD17000000002F2F2F|
+// {"_":"telegram","media":"water","meter":"hydrus","name":"Hydrus20","id":"86715606","backward_m3":0,"external_temperature_c":22.2,"flow_m3h":0,"flow_temperature_c":19.6,"max_flow_m3h":1.772,"min_flow_m3h":0,"status":"OK","target_datetime":"2026-08-31 23:59","target_m3":201.041,"timestamp":"1111-11-11T11:11:11Z","total_m3":201.992}
+// |Hydrus20;86715606;201.992;null;OK;1111-11-11 11:11.11
+
+// Test: Hydrus20Info hydrus 86715606 NOKEY
+// Comment: Hydrus20 telegram with only the informational error-flag bit 0x08000000 set: not an error
+// telegram=|6344A5110656718676078C00AE900F002C2593B30F00610CCB29615532257A99004107102F2F_0C13921920000B3B0000000A5A96010A6622020C933C0000000084046D3B375F388C041341102000AB043B0000009B043B72170004FD17000000082F2F2F|
+// {"_":"telegram","media":"water","meter":"hydrus","name":"Hydrus20Info","id":"86715606","backward_m3":0,"external_temperature_c":22.2,"flow_m3h":0,"flow_temperature_c":19.6,"max_flow_m3h":1.772,"min_flow_m3h":0,"status":"OK","target_datetime":"2026-08-31 23:59","target_m3":201.041,"timestamp":"1111-11-11T11:11:11Z","total_m3":201.992}
+// |Hydrus20Info;86715606;201.992;null;OK;1111-11-11 11:11.11
+
+// Test: Hydrus20Error hydrus 86715606 NOKEY
+// Comment: Hydrus20 telegram with error-flag bit 0x0001 set next to the informational bit
+// telegram=|6344A5110656718676078C00AE900F002C2593B30F00610CCB29615532257A99004107102F2F_0C13921920000B3B0000000A5A96010A6622020C933C0000000084046D3B375F388C041341102000AB043B0000009B043B72170004FD17010000082F2F2F|
+// {"_":"telegram","media":"water","meter":"hydrus","name":"Hydrus20Error","id":"86715606","backward_m3":0,"external_temperature_c":22.2,"flow_m3h":0,"flow_temperature_c":19.6,"max_flow_m3h":1.772,"min_flow_m3h":0,"status":"ERROR_FLAGS_1","target_datetime":"2026-08-31 23:59","target_m3":201.041,"timestamp":"1111-11-11T11:11:11Z","total_m3":201.992}
+// |Hydrus20Error;86715606;201.992;null;ERROR_FLAGS_1;1111-11-11 11:11.11
+
+// Test: Industrial hydrus 72162576 NOKEY
+// Comment: Hydrus industrial DME,75,07 (newer wmbusmeters prints the TPL status byte as TPL_STS_64)
+// telegram=|2e44a5117625167275077ae7402005e908429273aec91c92bc22c9c256fadf126382aba2cc97eacd2606cf6fa7f248|
+// {"_":"telegram","media":"water","meter":"hydrus","name":"Industrial","id":"72162576","at_date":"2022-12-31","total_m3":144729.29,"total_at_date_m3":38469.65,"status":"UNKNOWN_40","timestamp":"1111-11-11T11:11:11Z"}
+// |Industrial;72162576;144729.29;38469.65;UNKNOWN_40;1111-11-11 11:11.11
 
 KEEP_DRIVER(hydrus);

@@ -75,7 +75,7 @@ void handleBitToString(Rule &rule, std::string &out_s, uint64_t bits) {
   if (bits != 0) {
     // Oups, there are set bits that we have not handled....
     std::string tmp;
-    strprintf(&tmp, "%s_%X", rule.name.c_str(), bits);
+    strprintf(&tmp, "%s_%llX", rule.name.c_str(), (unsigned long long) bits);
     s += tmp + " ";
   }
 
@@ -125,7 +125,7 @@ void handleIndexToString(Rule &rule, std::string &out_s, uint64_t bits) {
   if (!found) {
     // Oups, this index has not been found.
     std::string tmp;
-    strprintf(&tmp, "%s_%X", rule.name.c_str(), bits);
+    strprintf(&tmp, "%s_%llX", rule.name.c_str(), (unsigned long long) bits);
     s += tmp + " ";
   }
 
