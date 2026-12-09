@@ -1,0 +1,11 @@
+# Text values as the wmbus_meter text sensor reads them (field_text.h).
+# <driver> <test name from the driver's "// Test:" block> <field> <expected>
+# <none> = the text sensor gets no value for this field.
+hydrus Hydrus20      status           OK
+hydrus Hydrus20Error status           ERROR_FLAGS_1
+hydrus Hydrus20      target_datetime  2026-08-31 23:59
+hydrus HydrusAES     at_date          2020-12-31
+hydrus HydrusAES     meter_datetime   2021-01-23 08:27
+hydrus HydrusVater   customer         A20B410178
+hydrus Hydrus20      total_m3         <none>
+hydrus HydrusIzarRS  target_datetime  <none>
