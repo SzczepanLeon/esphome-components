@@ -18,6 +18,14 @@
 #include "meters.h"
 #include "util.h"
 #include "wmbus.h"
+// On the device, esphome::wmbus_meter has its own Meter class (the component).
+// Declare it here too, so the host build catches code in field_text.h that
+// says Meter where it means the wmbusmeters ::Meter.
+namespace esphome {
+namespace wmbus_meter {
+class Meter;
+}  // namespace wmbus_meter
+}  // namespace esphome
 #include "esphome/components/wmbus_meter/field_text.h"
 
 int main(int argc, char **argv) {
