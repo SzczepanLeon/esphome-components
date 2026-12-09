@@ -18,6 +18,12 @@ on:
 jobs:
   host-tests:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # A zone with an offset and daylight saving time, and UTC.
+        tz: [UTC, Europe/Berlin]
+    env:
+      TZ: ${{ matrix.tz }}
     steps:
       - uses: actions/checkout@v4
       - name: Build wmbus_common for the host

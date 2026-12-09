@@ -11,7 +11,7 @@ SOURCES  := $(wildcard $(SRC_DIR)/*.cpp)
 OBJECTS  := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD)/%.o,$(SOURCES))
 
 .PHONY: all test clean
-all: $(BUILD)/decode
+all: $(BUILD)/decode $(BUILD)/decode_esphome_tz
 
 $(BUILD)/%.o: $(SRC_DIR)/%.cpp $(wildcard $(SRC_DIR)/*.h) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
@@ -29,11 +29,20 @@ $(BUILD)/decode.o: decode.cpp ../../components/wmbus_meter/field_text.h $(BUILD)
 $(BUILD)/decode: $(OBJECTS) $(BUILD)/decode.o
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
+# Same decoder with ESPHome's localtime_r() override (see the shim).
+$(BUILD)/esphome_localtime_shim.o: esphome_localtime_shim.cpp | $(BUILD)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD)/decode_esphome_tz: $(OBJECTS) $(BUILD)/decode.o $(BUILD)/esphome_localtime_shim.o
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
 $(BUILD):
 	mkdir -p $@
 
-test: $(BUILD)/decode
+test: $(BUILD)/decode $(BUILD)/decode_esphome_tz
 	python3 ../run_driver_tests.py --decoder $(BUILD)/decode $(ARGS)
+	@echo "--- again as on ESPHome (localtime_r replaced, mktime in UTC)"
+	TZ=UTC python3 ../run_driver_tests.py --decoder $(BUILD)/decode_esphome_tz $(ARGS)
 
 clean:
 	rm -rf $(BUILD)
