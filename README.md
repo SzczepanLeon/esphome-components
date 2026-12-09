@@ -279,5 +279,8 @@ make -C tests/host test ARGS=hydrus     # one driver
 CI runs the same on every change to `components/wmbus_common`. Failures in the
 drivers listed in `tests/checked_drivers.txt` fail the build; other drivers'
 failures are only reported (their test data is from a newer wmbusmeters core).
+`make test` runs everything twice: once as a normal program, and once with a
+stand-in for ESPHome's own `localtime_r()` (ESPHome 2026.x replaces it, while
+`mktime()` stays in UTC), so date handling is checked as it runs on the device.
 Set `WMBUS_TEST_VERBOSE=1` to see the library's log output. On macOS, if the
 compiler cannot find system headers, run `export SDKROOT=$(xcrun --show-sdk-path)`.
