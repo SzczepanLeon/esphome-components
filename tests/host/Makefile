@@ -5,7 +5,7 @@ CXX      ?= g++
 SRC_DIR  := ../../components/wmbus_common
 BUILD    := build
 CXXFLAGS ?= -O1 -g
-CXXFLAGS += -std=gnu++17 -Wno-deprecated-declarations -I stubs -I $(SRC_DIR) -include stubs/host_compat.h
+CXXFLAGS += -std=gnu++17 -Wno-deprecated-declarations -I stubs -I $(BUILD)/inc -I $(SRC_DIR) -include stubs/host_compat.h
 
 SOURCES  := $(wildcard $(SRC_DIR)/*.cpp)
 OBJECTS  := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD)/%.o,$(SOURCES))
@@ -16,7 +16,12 @@ all: $(BUILD)/decode
 $(BUILD)/%.o: $(SRC_DIR)/%.cpp $(wildcard $(SRC_DIR)/*.h) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(BUILD)/decode.o: decode.cpp | $(BUILD)
+# The component headers include each other as esphome/components/<name>/...
+$(BUILD)/inc/esphome/components: | $(BUILD)
+	mkdir -p $(BUILD)/inc/esphome
+	ln -sfn $(abspath ../../components) $@
+
+$(BUILD)/decode.o: decode.cpp ../../components/wmbus_meter/field_text.h $(BUILD)/inc/esphome/components | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 # Drivers register themselves from static initializers, so link the objects

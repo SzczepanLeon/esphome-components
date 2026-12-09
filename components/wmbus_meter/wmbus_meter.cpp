@@ -1,4 +1,5 @@
 #include "wmbus_meter.h"
+#include "field_text.h"
 
 namespace esphome {
 namespace wmbus_meter {
@@ -135,9 +136,10 @@ optional<std::string> Meter::get_string_field(std::string field_name) {
   if (field_name == "timestamp_zulu")
     return this->meter->datetimeOfUpdateRobot();
 
-  auto field_info = this->meter->findFieldInfo(field_name, Quantity::Text);
-  if (field_info)
-    return this->meter->getStringValue(field_info);
+  // Text fields as they are, date/time fields (e.g. target_datetime) formatted.
+  std::string text;
+  if (field_as_text(this->meter.get(), field_name, &text))
+    return text;
 
   return {};
 }

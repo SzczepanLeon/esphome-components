@@ -127,6 +127,42 @@ def run(decoder, test):
     return errors
 
 
+def run_text_field_checks(decoder, only_drivers):
+    """Check tests/text_fields.txt: text values as the text sensor reads them."""
+    path = ROOT / "tests" / "text_fields.txt"
+    if not path.exists():
+        return 0, []
+    tests = {}
+    for f in DRIVERS.glob("driver_*.cpp"):
+        for t in parse_tests(f):
+            tests[(f.stem[len("driver_"):], t["name"])] = t
+    passed, failures = 0, []
+    for n, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        drv, name, field, expected = line.split(None, 3)
+        if only_drivers and drv not in only_drivers:
+            continue
+        where = f"text_fields.txt:{n} {name} {field}"
+        t = tests.get((drv, name))
+        if t is None:
+            failures.append((where, [f"no test {name} in driver_{drv}.cpp"]))
+            continue
+        proc = subprocess.run(
+            [decoder, t["driver"], t["id"], t["key"], t["telegram"], t["name"], field],
+            capture_output=True, text=True, timeout=30,
+        )
+        got = None
+        for out in proc.stdout.splitlines():
+            if out.startswith(field + "="):
+                got = out[len(field) + 1:]
+        if proc.returncode == 0 and got == expected.strip():
+            passed += 1
+        else:
+            failures.append((where, [f"expected {expected.strip()!r}, got {got!r} {proc.stderr.strip()}"]))
+    return passed, failures
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--decoder", required=True)
@@ -162,6 +198,11 @@ def main():
             else:
                 known += 1
                 print(f"known    {where}: {errors[0]}")
+
+    tp, tf = run_text_field_checks(args.decoder, set(args.drivers))
+    passed += tp
+    failed += len(tf)
+    failures += tf
 
     for where, errors in failures:
         print(f"FAIL     {where}")
