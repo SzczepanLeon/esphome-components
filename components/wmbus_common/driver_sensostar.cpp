@@ -209,7 +209,7 @@ namespace
                 FieldMatcher::build()
                 .set(MeasurementType::Instantaneous)
                 .set(VIFRange::AnyEnergyVIF)
-                .set(StorageNr(i)));
+                .set(StorageNr(2 * i)));
         }
     }
 }

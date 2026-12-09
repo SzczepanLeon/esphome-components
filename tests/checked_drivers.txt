@@ -4,6 +4,7 @@
 # was written for a newer wmbusmeters core than the one in this repository).
 # Add a driver once its tests pass:  make -C tests/host test ARGS=<driver>
 aerius
+amiplus
 apator08
 apator162
 apator172
@@ -35,9 +36,12 @@ hcae2
 hydrocalm3
 hydroclima
 hydrus
+iperl
 itron
 iwmtx5
 izar
+kamheat
+kampress
 kayonwater
 lansendw
 lansenpu
@@ -47,6 +51,7 @@ lansenth
 lse_07_17
 lse_08
 microclima
+minomess
 mkradio3a
 mkradio4
 mkradio4a
@@ -60,16 +65,20 @@ qheat_55_us
 qheatv2
 qsmoke
 qualcosonic
+qwater
 rfmamb
 rfmtx1
+sensostar
 sharky774
 sontex868
 supercom587
 topaseskr
 tsd2
+ultraheat
 ultrimis
 vario411
 vario451
 vario451mid
+waterstarm
 watertech
 weh_07

@@ -18,6 +18,10 @@ real wmbus_common sources, built for the host) and compares the output:
     wmbusmeters) or "driver". Numbers are compared with a small tolerance.
   * Fields line: every column except the trailing timestamp.
 
+Wired M-Bus telegrams (long frames 68 L L 68 ...) are skipped: the ESPHome
+components only receive wireless M-Bus, and the host decoder parses the
+telegram as wM-Bus.
+
 Usage: run_driver_tests.py --decoder tests/host/build/decode [driver ...]
 """
 import argparse
@@ -34,7 +38,8 @@ DRIVERS = ROOT / "components" / "wmbus_common"
 TEST_RE = re.compile(r"^//\s*Test:\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s*$")
 # timestamp is faked by wmbusmeters tests; device and rssi_dbm describe the
 # receiver, which a simulated telegram does not have.
-IGNORED_KEYS = {"timestamp", "device", "rssi_dbm"}
+# "_" (always "telegram") is missing in tests from older wmbusmeters versions.
+IGNORED_KEYS = {"timestamp", "device", "rssi_dbm", "_"}
 
 
 def parse_tests(path):
@@ -55,6 +60,11 @@ def parse_tests(path):
             if body.startswith("telegram="):
                 test["telegram"] = body[len("telegram="):].strip("|")
             elif body.startswith("{"):
+                # Some expected JSONs are wrapped over several comment lines.
+                while not body.rstrip().endswith("}") and i + 1 < len(lines) \
+                        and lines[i + 1].startswith("//") and not lines[i + 1][2:].strip().startswith("|"):
+                    i += 1
+                    body += " " + lines[i][2:].strip()
                 test["json"] = body
             elif body.startswith("|"):
                 test["fields"] = body[1:]
@@ -105,6 +115,11 @@ def compare_fields(expected, actual):
         if e != a:
             return [f"fields   expected {expected!r}, got {actual!r}"]
     return []
+
+
+def is_wired_mbus(telegram):
+    t = telegram.replace("_", "").lower()
+    return len(t) >= 8 and t[0:2] == "68" and t[6:8] == "68" and t[2:4] == t[4:6]
 
 
 def run(decoder, test):
@@ -180,13 +195,16 @@ def main():
     if args.drivers:
         files = [f for f in files if f.stem[len("driver_"):] in args.drivers]
 
-    passed = failed = known = 0
+    passed = failed = known = skipped = 0
     failures = []
     for f in files:
         drv = f.stem[len("driver_"):]
         must_pass = args.strict or bool(args.drivers) or drv in checked
         for t in parse_tests(f):
             if not t["telegram"]:
+                continue
+            if is_wired_mbus(t["telegram"]):
+                skipped += 1
                 continue
             errors = run(args.decoder, t)
             where = f"{t['file']}:{t['line']} {t['name']}"
@@ -208,7 +226,8 @@ def main():
         print(f"FAIL     {where}")
         for e in errors:
             print(f"         {e}")
-    print(f"\n{passed} passed, {failed} failed, {known} failing in unchecked drivers")
+    print(f"\n{passed} passed, {failed} failed, {known} failing in unchecked drivers, "
+          f"{skipped} wired M-Bus skipped")
     return 1 if failed else 0
 
 
