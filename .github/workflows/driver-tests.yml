@@ -4,11 +4,13 @@ on:
   push:
     paths:
       - "components/wmbus_common/**"
+      - "components/wmbus_meter/**"
       - "tests/**"
       - ".github/workflows/driver-tests.yml"
   pull_request:
     paths:
       - "components/wmbus_common/**"
+      - "components/wmbus_meter/**"
       - "tests/**"
       - ".github/workflows/driver-tests.yml"
   workflow_dispatch:
