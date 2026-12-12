@@ -32,6 +32,29 @@ CONF_RX_GAIN = "rx_gain"
 CONF_RF_SWITCH = "rf_switch"
 CONF_SYNC_MODE = "sync_mode"
 CONF_HAS_TCXO = "has_tcxo"
+CONF_CC1101_REGISTERS = "cc1101_registers"
+
+# Registers the CC1101 driver depends on: GDO/FIFO setup, sync word, packet
+# handling (IOCFG2..PKTCTRL0) and the frequency word (set with `frequency`).
+CC1101_PROTECTED_REGISTERS = set(range(0x00, 0x09)) | {0x0D, 0x0E, 0x0F}
+
+
+def _validate_cc1101_register_map(value):
+    for address in value:
+        if address > 0x2E:
+            raise cv.Invalid(
+                f"0x{address:02X} is not a CC1101 configuration register (0x00-0x2E)")
+        if address in CC1101_PROTECTED_REGISTERS:
+            raise cv.Invalid(
+                f"Register 0x{address:02X} is set by the driver and cannot be overridden")
+    return value
+
+
+def _validate_cc1101_registers(config):
+    if CONF_CC1101_REGISTERS in config and config[CONF_RADIO_TYPE] != "CC1101":
+        raise cv.Invalid(
+            f"'{CONF_CC1101_REGISTERS}' can only be used with radio_type: CC1101")
+    return config
 
 radio_ns = cg.esphome_ns.namespace("wmbus_radio")
 RadioComponent = radio_ns.class_("Radio", cg.Component)
@@ -77,7 +100,7 @@ def FILTER_SOURCE_FILES():
     return exclude
 
 
-CONFIG_SCHEMA = (
+CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.GenerateID(): cv.declare_id(RadioComponent),
@@ -105,6 +128,11 @@ CONFIG_SCHEMA = (
             ),
             # Use DIO3 to drive an external TCXO (SX1262 only, default: True)
             cv.Optional(CONF_HAS_TCXO, default=True): cv.boolean,
+            # CC1101 only: raw register values written over the driver defaults
+            cv.Optional(CONF_CC1101_REGISTERS): cv.All(
+                cv.Schema({cv.hex_uint8_t: cv.hex_uint8_t}),
+                _validate_cc1101_register_map,
+            ),
             cv.Optional(CONF_ON_FRAME): automation.validate_automation(
                 {
                     cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(FrameTrigger),
@@ -114,7 +142,8 @@ CONFIG_SCHEMA = (
         }
     )
     .extend(spi.spi_device_schema(default_data_rate=1e6, default_mode="MODE0"))
-    .extend(cv.COMPONENT_SCHEMA)
+    .extend(cv.COMPONENT_SCHEMA),
+    _validate_cc1101_registers,
 )
 
 
@@ -152,6 +181,10 @@ async def to_code(config):
 
     # TCXO via DIO3
     cg.add(radio_var.set_tcxo(config[CONF_HAS_TCXO]))
+
+    # CC1101 register overrides
+    for address, value in config.get(CONF_CC1101_REGISTERS, {}).items():
+        cg.add(radio_var.add_register_override(address, value))
 
     await spi.register_spi_device(radio_var, config)
     await cg.register_component(radio_var, config)

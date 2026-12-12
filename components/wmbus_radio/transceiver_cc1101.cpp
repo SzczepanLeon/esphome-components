@@ -143,6 +143,10 @@ void CC1101::setup() {
   this->write_register(CC1101_TEST1, 0x35);
   this->write_register(CC1101_TEST0, 0x09);
 
+  // User register overrides (cc1101_registers), after all the defaults
+  for (const auto &reg : this->register_overrides_)
+    this->write_register(reg.first, reg.second);
+
   ESP_LOGVV(TAG, "calibrating");
   // Calibrate frequency synthesizer
   this->strobe(CC1101_SCAL);
@@ -301,6 +305,12 @@ int8_t CC1101::get_rssi() {
 }
 
 const char *CC1101::get_name() { return TAG; }
+
+void CC1101::dump_config() {
+  RadioTransceiver::dump_config();
+  for (const auto &reg : this->register_overrides_)
+    ESP_LOGCONFIG(TAG, "  Register 0x%02X: 0x%02X", reg.first, reg.second);
+}
 
 bool CC1101::read_in_task(uint8_t *buffer, size_t length, uint32_t offset) {
   size_t total = 0;

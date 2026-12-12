@@ -210,8 +210,41 @@ wmbus_radio:
 | `cs_pin` | yes | — | SPI chip select pin |
 | `irq_pin` | yes | — | Interrupt pin (GDO0) |
 | `frequency` | no | `868.95MHz` | Operating frequency, 300–928 MHz |
+| `cc1101_registers` | no | — | Raw CC1101 register values written over the driver defaults, see below |
 
 Tested on ESP32-C3 Super Mini + CC1101 v2.0 (E07-M1101D-SMA) blue board.
+
+#### Tuning the CC1101 modem (`cc1101_registers`)
+
+CC1101 modules differ in crystal accuracy, matching network and antenna. If a meter's frames are seen only now and
+then, you can replace modem registers without changing the code. Each entry is `address: value`. The entries are
+written after the driver's defaults and before calibration. The registers the driver depends on cannot be changed:
+GDO and FIFO setup, sync word, packet control (`0x00`–`0x08`), and the frequency word (`0x0D`–`0x0F`, use
+`frequency`). The values in use are printed in the config dump.
+
+Example: the modem settings that the [wM-Buster](https://github.com/i12bp8/wmbuster) Flipper Zero app uses for T1
+(wider channel filter and frequency offset compensation, 99.97 kBaud):
+
+```yaml
+wmbus_radio:
+  radio_type: CC1101
+  cs_pin: GPIO4
+  irq_pin: GPIO3
+  cc1101_registers:
+    0x0B: 0x06   # FSCTRL1
+    0x10: 0x5B   # MDMCFG4
+    0x11: 0xF8   # MDMCFG3
+    0x19: 0x16   # FOCCFG
+    0x1A: 0x6C   # BSCFG
+    0x1C: 0x40   # AGCCTRL1
+    0x1D: 0x91   # AGCCTRL0
+    0x21: 0x56   # FREND1
+```
+
+On an ESP32-C3 Super Mini with a green CC1101 module and a spring antenna, these settings raised the share of
+transmissions received from a Diehl IZAR water meter (RSSI about −75 dBm, one frame every 8 s) from about 1 in 8
+to nearly all of them. That module's frequency offset estimate (`FREQEST`) is about +70 kHz. With the default
+registers the driver also saw about one noise "frame" per second; with these settings there were almost none.
 
 
 Another tested device: NodeMCU-32S (ESP-32S) Development Board, ESP-WROOM-32, ESP32 Dev Board + CC1101:
