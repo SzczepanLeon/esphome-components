@@ -34,8 +34,7 @@ void Radio::setup() {
 
   ESP_LOGI(TAG, "Receiver task created [%p]", this->receiver_task_handle_);
 
-  this->radio->attach_data_interrupt(Radio::wakeup_receiver_task_from_isr,
-                                     &(this->receiver_task_handle_));
+  this->radio->attach_data_interrupt(Radio::wakeup_receiver_task_from_isr, this);
 }
 
 void Radio::loop() {
@@ -76,9 +75,10 @@ void Radio::loop() {
   }
 }
 
-void Radio::wakeup_receiver_task_from_isr(TaskHandle_t *arg) {
+void Radio::wakeup_receiver_task_from_isr(Radio *arg) {
+  arg->irq_edges_ = arg->irq_edges_ + 1;
   BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-  vTaskNotifyGiveFromISR(*arg, &xHigherPriorityTaskWoken);
+  vTaskNotifyGiveFromISR(arg->receiver_task_handle_, &xHigherPriorityTaskWoken);
   portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }
 
@@ -167,9 +167,18 @@ void Radio::note_spurious_wakeup_() {
   const uint32_t now = millis();
   if (now - this->last_spurious_log_ < 60000)
     return;
-  ESP_LOGD(TAG, "%lu radio interrupts without data in the last %lu s",
-           (unsigned long)this->spurious_wakeups_,
-           (unsigned long)((now - this->last_spurious_log_) / 1000));
+  // The task handles at most one wakeup per tick, so the edge count tells a line
+  // that toggles on its own (far more edges than wakeups) from one that follows
+  // this task's own SPI traffic (about as many).
+  const uint32_t edges = this->irq_edges_;
+  const uint32_t seconds = (now - this->last_spurious_log_) / 1000;
+  const int level = this->spurious_wakeups_ > 10 * seconds ? ESPHOME_LOG_LEVEL_WARN
+                                                           : ESPHOME_LOG_LEVEL_DEBUG;
+  esp_log_printf_(level, TAG, __LINE__,
+                  "%lu radio interrupts without data in the last %lu s (%lu edges on the IRQ pin)",
+                  (unsigned long)this->spurious_wakeups_, (unsigned long)seconds,
+                  (unsigned long)(edges - this->last_irq_edges_));
+  this->last_irq_edges_ = edges;
   this->last_spurious_log_ = now;
   this->spurious_wakeups_ = 0;
 }

@@ -27,12 +27,15 @@ public:
   void add_frame_handler(std::function<void(Frame *)> &&callback);
 
 protected:
-  static void wakeup_receiver_task_from_isr(TaskHandle_t *arg);
+  static void wakeup_receiver_task_from_isr(Radio *arg);
   static void receiver_task(Radio *arg);
   // Receiver task only: counts interrupts that had no frame behind them.
   void note_spurious_wakeup_();
   uint32_t spurious_wakeups_{0};
   uint32_t last_spurious_log_{0};
+  // Falling/rising edges seen on the IRQ pin, written by the ISR only.
+  volatile uint32_t irq_edges_{0};
+  uint32_t last_irq_edges_{0};
 
   RadioTransceiver *radio{nullptr};
   TaskHandle_t receiver_task_handle_{nullptr};
