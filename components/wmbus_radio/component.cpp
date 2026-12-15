@@ -118,6 +118,12 @@ void Radio::receive_frame() {
   // such interrupts from starving the main loop, which this task outranks.
   if (this->radio->idle_restart_ready()) {
     this->note_spurious_wakeup_();
+    // Many such interrupts are what a radio that lost its configuration looks like.
+    const uint32_t now = millis();
+    if (now - this->last_config_check_ >= 1000) {
+      this->last_config_check_ = now;
+      this->radio->restore_config();
+    }
     vTaskDelay(1);
     return;
   }

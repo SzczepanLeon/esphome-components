@@ -12,9 +12,26 @@ static const char *TAG = "CC1101";
 // Give up on a frame when no byte arrived for this long. Covers a 10 ms tick.
 static const uint32_t RX_STALL_TIMEOUT_MS = 25;
 
+// GDO0: RXFIFO threshold reached (IRQ pin), active low (inverted)
+static const uint8_t IOCFG0_VALUE = CC1101_GDO_RXFIFO_THR | 0x40;
+
 void CC1101::setup() {
   this->common_setup();
+  this->configure_();
+}
 
+bool CC1101::restore_config() {
+  // After a reset (power dip, chip powered up after setup) the registers hold their
+  // defaults, and GDO0 then outputs a 135 kHz clock that floods the IRQ pin.
+  const uint8_t iocfg0 = this->read_register(CC1101_IOCFG0);
+  if (iocfg0 == IOCFG0_VALUE)
+    return false;
+  ESP_LOGW(TAG, "CC1101 lost its configuration (IOCFG0 reads 0x%02X), configuring it again", iocfg0);
+  this->configure_();
+  return true;
+}
+
+bool CC1101::configure_() {
   ESP_LOGV(TAG, "Setup");
 
   // CC1101 has no hardware reset pin — skip hardware reset, use software reset only
@@ -28,7 +45,7 @@ void CC1101::setup() {
   ESP_LOGVV(TAG, "part: %02X, version: %02X", partnum, version);
   if (partnum != 0x00) {
     ESP_LOGE(TAG, "Invalid part number: %02X (expected 0x00)", partnum);
-    return;
+    return false;
   }
 
   // Configure for wM-Bus Mode C/T at 868.95 MHz, 100 kbps, 2-FSK
@@ -39,8 +56,7 @@ void CC1101::setup() {
   this->write_register(CC1101_IOCFG2, CC1101_GDO_SYNC_WORD | 0x40);
   // GDO1: High impedance (unused, default)
   this->write_register(CC1101_IOCFG1, CC1101_GDO_HI_Z);
-  // GDO0: RXFIFO threshold reached (IRQ pin), active low (inverted)
-  this->write_register(CC1101_IOCFG0, CC1101_GDO_RXFIFO_THR | 0x40);
+  this->write_register(CC1101_IOCFG0, IOCFG0_VALUE);
 
   ESP_LOGVV(TAG, "configuring FIFO threshold");
   // FIFO threshold: 7 = RX FIFO >= 32 bytes, TX FIFO <= 31 bytes
@@ -156,7 +172,17 @@ void CC1101::setup() {
   this->strobe(CC1101_SFRX);
   this->strobe(CC1101_SRX);
 
+  // An unpowered or unconnected chip also reads part number 0x00, so check that a
+  // register kept what was written.
+  const uint8_t iocfg0 = this->read_register(CC1101_IOCFG0);
+  if (iocfg0 != IOCFG0_VALUE) {
+    ESP_LOGE(TAG, "CC1101 did not keep its configuration (IOCFG0 reads 0x%02X, version 0x%02X): "
+                  "check its power supply and the SPI wiring", iocfg0, version);
+    return false;
+  }
+
   ESP_LOGV(TAG, "CC1101 setup done");
+  return true;
 }
 
 uint8_t CC1101::strobe(uint8_t cmd) {

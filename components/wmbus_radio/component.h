@@ -36,6 +36,7 @@ protected:
   // Falling/rising edges seen on the IRQ pin, written by the ISR only.
   volatile uint32_t irq_edges_{0};
   uint32_t last_irq_edges_{0};
+  uint32_t last_config_check_{0};
 
   RadioTransceiver *radio{nullptr};
   TaskHandle_t receiver_task_handle_{nullptr};
