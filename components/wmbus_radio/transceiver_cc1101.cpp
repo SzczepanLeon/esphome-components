@@ -9,6 +9,9 @@ static const char *TAG = "CC1101";
 // CC1101 crystal frequency (standard 26 MHz)
 #define F_XTAL 26000000
 
+// Give up on a frame when no byte arrived for this long. Covers a 10 ms tick.
+static const uint32_t RX_STALL_TIMEOUT_MS = 25;
+
 void CC1101::setup() {
   this->common_setup();
 
@@ -250,17 +253,22 @@ void CC1101::restart_rx() {
       this->last_idle_timeout_log_ = now;
       ESP_LOGW(TAG, "CC1101 did not enter IDLE (MARCSTATE 0x%02X)", state);
     }
+    ulTaskNotifyTake(pdTRUE, 0);
     return;
   }
 
   // Flush RX FIFO (also leaves RXFIFO_OVERFLOW)
   this->strobe(CC1101_SFRX);
 
-  ulTaskNotifyTake(pdTRUE, 0);
-
   // Enter RX mode (calibrates on IDLE -> RX with FS_AUTOCAL)
   this->strobe(CC1101_SRX);
   this->wait_marcstate_(CC1101_MARCSTATE_RX, 5000);
+
+  // Drop GDO0 edges seen up to here: the ones left over from the frame just read
+  // and any edge caused by the restart itself. A frame cannot be behind them, as
+  // GDO0 needs a sync word plus 32 received bytes (2.5 ms at 100 kbps), which is
+  // longer than the receiver has been back in RX.
+  ulTaskNotifyTake(pdTRUE, 0);
 }
 
 // Polls MARCSTATE until it equals `state` or RXFIFO_OVERFLOW, or the timeout passes.
@@ -310,8 +318,8 @@ bool CC1101::read_in_task(uint8_t *buffer, size_t length, uint32_t offset) {
     // Check for FIFO overflow
     uint8_t rxbytes_raw = this->read_status_register(CC1101_RXBYTES);
     if (rxbytes_raw & 0x80) {
+      // The caller restarts the receiver when a read fails.
       ESP_LOGW(TAG, "RX FIFO overflow");
-      this->restart_rx();
       return false;
     }
 
@@ -348,13 +356,17 @@ bool CC1101::read_in_task(uint8_t *buffer, size_t length, uint32_t offset) {
       }
     }
 
-    // Timeout: 500ms without progress
-    if (millis() - last_progress > 500) {
+    // A byte takes 80 us on air, so a FIFO that stays empty this long means the
+    // reception has ended. The FIFO was read again just above, after the last wait.
+    if (millis() - last_progress > RX_STALL_TIMEOUT_MS) {
       ESP_LOGW(TAG, "RX timeout after %lu bytes (need %lu)", (unsigned long)(total + offset), (unsigned long)(length + offset));
       return false;
     }
 
-    delayMicroseconds(200);
+    // Sleep until GDO0 reports the FIFO at its threshold again, or for one tick.
+    // This task outranks the main loop on the same core, so it must block here
+    // and not spin: a busy-wait starves the loop and trips the task watchdog.
+    ulTaskNotifyTake(pdTRUE, 1);
   }
 
   return (total == length);

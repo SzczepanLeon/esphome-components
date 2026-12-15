@@ -112,6 +112,16 @@ void Radio::receive_frame() {
     return;
   }
 
+  // The interrupt can fire with no frame behind it (noise on the IRQ line, an edge
+  // around a restart). Go back to waiting without restarting the receiver, as a
+  // restart may be what raised the interrupt. Blocking for a tick keeps a burst of
+  // such interrupts from starving the main loop, which this task outranks.
+  if (this->radio->idle_restart_ready()) {
+    this->note_spurious_wakeup_();
+    vTaskDelay(1);
+    return;
+  }
+
   auto packet = std::make_unique<Packet>();
 
   // rx_capacity() grows the buffer to its capacity, and rx_data_ptr() points
@@ -150,6 +160,18 @@ void Radio::receive_frame() {
     packet.release();
   } else
     ESP_LOGW(TAG, "Queue send failed");
+}
+
+void Radio::note_spurious_wakeup_() {
+  this->spurious_wakeups_++;
+  const uint32_t now = millis();
+  if (now - this->last_spurious_log_ < 60000)
+    return;
+  ESP_LOGD(TAG, "%lu radio interrupts without data in the last %lu s",
+           (unsigned long)this->spurious_wakeups_,
+           (unsigned long)((now - this->last_spurious_log_) / 1000));
+  this->last_spurious_log_ = now;
+  this->spurious_wakeups_ = 0;
 }
 
 void Radio::receiver_task(Radio *arg) {
