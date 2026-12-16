@@ -188,7 +188,7 @@ std::string currentMinute();
 std::string currentSeconds();
 std::string currentMicros();
 
-#define CHECK(n)                                                               \
+#define WMBUS_CHECK(n)                                                         \
   if (!hasBytes(n, pos, frame))                                                \
     return expectedMore(__LINE__);
 
