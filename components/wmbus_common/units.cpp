@@ -19,7 +19,7 @@
 #include "util.h"
 #include <assert.h>
 #include <limits>
-#include <math.h>
+#include <cmath>
 #include <string.h>
 
 #define LIST_OF_CONVERSIONS                                                    \
@@ -510,7 +510,7 @@ std::string strWithUnitLowerCase(double v, Unit u) {
 }
 
 std::string valueToString(double v, Unit u) {
-  if (::isnan(v)) {
+  if (std::isnan(v)) {
     return "null";
   }
   // This rounds the double value to 6 decimal digits.

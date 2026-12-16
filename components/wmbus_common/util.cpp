@@ -24,7 +24,7 @@
 #include <fcntl.h>
 #include <functional>
 #include <grp.h>
-#include <math.h>
+#include <cmath>
 #include <pwd.h>
 #include <set>
 #include <stdarg.h>
@@ -603,7 +603,7 @@ std::string strdate(struct tm *date) {
 }
 
 std::string strdate(double v) {
-  if (::isnan(v))
+  if (std::isnan(v))
     return "null";
   struct tm date;
   tm_from_mktime_value((time_t) v, &date);
@@ -617,7 +617,7 @@ std::string strdatetime(struct tm *datetime) {
 }
 
 std::string strdatetime(double v) {
-  if (::isnan(v))
+  if (std::isnan(v))
     return "null";
   struct tm datetime;
   tm_from_mktime_value((time_t) v, &datetime);
