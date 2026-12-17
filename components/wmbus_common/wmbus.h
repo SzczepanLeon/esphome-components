@@ -325,6 +325,8 @@ private:
 public:
   Telegram() = default;
   Telegram& operator=(const Telegram &t) = default;
+  Telegram(Telegram &&t) = default;
+  Telegram& operator=(Telegram &&t) = default;
 
   AboutTelegram about;
 
