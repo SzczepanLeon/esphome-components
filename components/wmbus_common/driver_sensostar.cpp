@@ -209,7 +209,8 @@ namespace
                 FieldMatcher::build()
                 .set(MeasurementType::Instantaneous)
                 .set(VIFRange::AnyEnergyVIF)
-                .set(StorageNr(2 * i)));
+                // SensoStar U stores month N in storage 2N, SensoStar E in 2N+1 (same detection).
+                .set(StorageNr(2 * i), StorageNr(2 * i + 1)));
         }
     }
 }
@@ -226,5 +227,11 @@ namespace
 //{"media":"heat","meter":"sensostar","name":"WMZ","id":"02752560","meter_timestamp":"2022-10-06 06:46","total_kwh":5699,"total_water_m3":389.136,"current_status":"OK","reporting_date":"2021-12-31","energy_consumption_at_reporting_date_kwh":3671,"consumption_1_months_ago_kwh":5663,"consumption_2_months_ago_kwh":5622,"consumption_3_months_ago_kwh":5621,"consumption_4_months_ago_kwh":5619,"consumption_5_months_ago_kwh":5610,"consumption_6_months_ago_kwh":5567,"consumption_7_months_ago_kwh":5202,"consumption_8_months_ago_kwh":4754,"consumption_9_months_ago_kwh":4293,"consumption_10_months_ago_kwh":3671,"consumption_11_months_ago_kwh":3018,"consumption_12_months_ago_kwh":2522,"consumption_13_months_ago_kwh":2250,"consumption_14_months_ago_kwh":2248,"consumption_15_months_ago_kwh":2246,"timestamp":"1111-11-11 11:11.11"}
 //WMZ;02752560;5699;389.136000;OK;1111-11-11 11:11.11
 
+
+// Test: WMZE sensostar 12345678 NOKEY
+// Comment: SensoStar E (model 000105): monthly values in storage 2N+1 (DIF C4, DIFE 01..0F)
+// telegram=|a744c5147856341200047a1a000000046d1c2a513c0406e1100000041340e2010001fd1700426c3f3c4406f00a0000c401063c0f0000c40206d80e0000c40306740e0000c40406100e0000c40506ac0d0000c40606480d0000c40706e40c0000c40806800c0000c409061c0c0000c40a06b80b0000c40b06540b0000c40c06f00a0000c40d068c0a0000c40e06280a0000c40f06c40900002f2f2f2f2f03fd0c05010002fd0b1111|
+// {"media":"heat","meter":"sensostar","name":"WMZE","id":"12345678","meter_timestamp":"2026-12-17 10:28","total_kwh":4321,"total_water_m3":123.456,"current_status":"OK","reporting_date":"2025-12-31","energy_consumption_at_reporting_date_kwh":2800,"consumption_1_months_ago_kwh":3900,"consumption_2_months_ago_kwh":3800,"consumption_3_months_ago_kwh":3700,"consumption_4_months_ago_kwh":3600,"consumption_5_months_ago_kwh":3500,"consumption_6_months_ago_kwh":3400,"consumption_7_months_ago_kwh":3300,"consumption_8_months_ago_kwh":3200,"consumption_9_months_ago_kwh":3100,"consumption_10_months_ago_kwh":3000,"consumption_11_months_ago_kwh":2900,"consumption_12_months_ago_kwh":2800,"consumption_13_months_ago_kwh":2700,"consumption_14_months_ago_kwh":2600,"consumption_15_months_ago_kwh":2500,"timestamp":"1111-11-11T11:11:11Z"}
+// |WMZE;12345678;4321;123.456;OK;2025-12-31;2800;1111-11-11 11:11.11
 
 KEEP_DRIVER(sensostar);
