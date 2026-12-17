@@ -13,6 +13,8 @@
 #define WMBUS_MODE_C_PREAMBLE (0x54)
 #define WMBUS_BLOCK_A_PREAMBLE (0xCD)
 #define WMBUS_BLOCK_B_PREAMBLE (0x3D)
+// Shortest L-field of a real frame: C-field, M-field (2) and A-field (6).
+#define WMBUS_MIN_L_FIELD (9)
 
 namespace esphome {
 namespace wmbus_radio {
@@ -62,6 +64,14 @@ size_t Packet::expected_size() {
     // Format B
     //   L-field = length with CRC fields and without L (1 byte)
     auto l_field = this->l_field();
+
+    // A sync word found in noise is followed by random bytes. They mostly fail
+    // the 3-out-of-6 decoding (l_field() is 0 then) or give a length no frame can
+    // have. Report no size, so the receiver drops them after the first 3 bytes.
+    if (l_field < WMBUS_MIN_L_FIELD) {
+      ESP_LOGV(TAG, "L-field %u is not a frame length", l_field);
+      return 0;
+    }
 
     // The 2 first blocks contains 25 bytes when excluding CRC and the L-field
     // The other blocks contains 16 bytes when excluding the CRC-fields

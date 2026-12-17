@@ -168,10 +168,13 @@ public:
   void restart_rx() override;
   uint32_t idle_refresh_interval_ms() override { return 50; }
   bool idle_restart_ready() override;
+  bool restore_config() override;
   int8_t get_rssi() override;
   const char *get_name() override;
 
 protected:
+  // Resets the chip and writes all registers. False if the chip did not take them.
+  bool configure_();
   uint8_t wait_marcstate_(uint8_t state, uint32_t timeout_us);
   uint32_t last_idle_timeout_log_{0};
   optional<uint8_t> read() override;
