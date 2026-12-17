@@ -1,6 +1,9 @@
 #pragma once
 #include "transceiver.h"
 
+#include <utility>
+#include <vector>
+
 // CC1101 SPI command strobes
 #define CC1101_SRES         0x30  // Reset chip
 #define CC1101_SFSTXON      0x31  // Enable and calibrate frequency synthesizer
@@ -170,6 +173,12 @@ public:
   bool idle_restart_ready() override;
   int8_t get_rssi() override;
   const char *get_name() override;
+  void dump_config() override;
+
+  // Raw register values written after the driver defaults (cc1101_registers)
+  void add_register_override(uint8_t address, uint8_t value) {
+    this->register_overrides_.emplace_back(address, value);
+  }
 
 protected:
   uint8_t wait_marcstate_(uint8_t state, uint32_t timeout_us);
@@ -186,6 +195,7 @@ protected:
   uint8_t get_rx_bytes();
 
   int8_t last_rssi_{0};
+  std::vector<std::pair<uint8_t, uint8_t>> register_overrides_;
 };
 
 } // namespace wmbus_radio
