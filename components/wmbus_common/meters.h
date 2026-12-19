@@ -465,7 +465,8 @@ struct Meter {
   // removed. Returns true of this meter handled this telegram! Sets id_match to
   // true, if there was an id match, even though the telegram could not be
   // properly handled. A supplied parsed_header must have been successfully
-  // parsed from this same frame and may be reused for other meters.
+  // parsed from this same frame and may be reused for other meters. The
+  // output telegram's explanation setting controls parsing when supplied.
   virtual bool handleTelegram(AboutTelegram &about,
                               std::vector<uchar> input_frame, bool simulated,
                               std::vector<Address> *addresses, bool *id_match,

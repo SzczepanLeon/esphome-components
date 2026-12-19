@@ -82,8 +82,7 @@ namespace
         strprintf(&prevs, "%02x%02x%02x", prev_lo, prev_hi, prev_hihi);
         int offset = t->parsed.size()+3;
         vendor_values["0215"] = { offset, DVEntry(offset, DifVifKey("0215"), MeasurementType::Instantaneous, 0x15, {}, {}, 0, 0, 0, prevs) };
-        Explanation pe(offset, 3, prevs, KindOfData::CONTENT, Understanding::FULL);
-        t->explanations.push_back(pe);
+        t->addSpecialExplanation(offset, 3, KindOfData::CONTENT, Understanding::FULL, "%s", prevs.c_str());
         t->addMoreExplanation(offset, " energy used in previous billing period (%f KWH)", prev);
 
         uchar curr_lo = content[7];
@@ -95,8 +94,7 @@ namespace
         strprintf(&currs, "%02x%02x%02x", curr_lo, curr_hi, curr_hihi);
         offset = t->parsed.size()+7;
         vendor_values["0215"] = { offset, DVEntry(offset, DifVifKey("0215"), MeasurementType::Instantaneous, 0x15, {}, {}, 0, 0, 0, currs) };
-        Explanation ce(offset, 3, currs, KindOfData::CONTENT, Understanding::FULL);
-        t->explanations.push_back(ce);
+        t->addSpecialExplanation(offset, 3, KindOfData::CONTENT, Understanding::FULL, "%s", currs.c_str());
         t->addMoreExplanation(offset, " energy used in current billing period (%f KWH)", curr);
 
         double total_energy_kwh = prev+curr;

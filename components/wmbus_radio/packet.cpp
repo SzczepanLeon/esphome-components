@@ -181,10 +181,9 @@ std::string Frame::format() { return this->format_; }
 Telegram *Frame::address_header() {
   if (!this->header_ || this->header_data_ != this->data_) {
     this->header_data_ = this->data_;
-    this->header_ = std::make_unique<Telegram>();
+    this->header_ = std::make_unique<Telegram>(false);
     this->header_valid_ = this->header_->parseWMBUSHeader(this->data_, true);
     std::vector<uchar>().swap(this->header_->parsed);
-    std::vector<Explanation>().swap(this->header_->explanations);
   }
   return this->header_valid_ ? this->header_.get() : nullptr;
 }

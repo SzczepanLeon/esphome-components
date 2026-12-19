@@ -104,7 +104,7 @@ void Meter::handle_frame(wmbus_radio::Frame *frame) {
 
   std::vector<Address> adresses;
   bool id_match = false;
-  auto telegram = std::make_unique<Telegram>();
+  auto telegram = std::make_unique<Telegram>(false); //set to true to collect explanations
 
   this->meter->handleTelegram(about, frame->data(), false, &adresses, &id_match,
                               telegram.get(), header);

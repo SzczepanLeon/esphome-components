@@ -44,7 +44,7 @@ static void check(const char *driver, const char *id, const char *hex,
   AboutTelegram about("test", -60, FrameType::WMBUS, 1700000000);
   std::vector<Address> normal_addresses, shared_addresses;
   bool normal_match = false, shared_match = false;
-  Telegram normal_result, shared_result;
+  Telegram normal_result, shared_result(false);
   bool normal_handled = normal->handleTelegram(
       about, frame, true, &normal_addresses, &normal_match, &normal_result);
   bool shared_handled = shared->handleTelegram(
@@ -54,12 +54,42 @@ static void check(const char *driver, const char *id, const char *hex,
   assert(shared_handled == normal_handled);
   assert(normal_addresses.size() == shared_addresses.size());
   if (normal_handled) {
+    assert(!normal_result.explanations.empty());
+    assert(shared_result.explanations.empty());
+    assert(shared_result.explanations.capacity() == 0);
+    assert(normal_result.parsed == shared_result.parsed);
+    assert(normal_result.dv_entries.size() == shared_result.dv_entries.size());
+    for (const auto &entry : normal_result.dv_entries) {
+      auto found = shared_result.dv_entries.find(entry.first);
+      assert(found != shared_result.dv_entries.end());
+      assert(found->second.first == entry.second.first);
+      assert(found->second.second.value == entry.second.second.value);
+    }
+
+    int content_length = 0, understood_length = 0;
+    assert(!normal_result.analyzeParse(OutputFormat::PLAIN, &content_length,
+                                       &understood_length).empty());
+    assert(content_length >= 0 && understood_length >= 0);
+    std::string error = shared_result.analyzeParse(
+        OutputFormat::JSON, &content_length, &understood_length);
+    assert(error == "{\"error\":\"explanations were not collected\"}\n");
+    assert(content_length == -1 && understood_length == -1);
+
     std::string normal_json, shared_json;
     normal->printMeter(&normal_result, nullptr, nullptr, ';', &normal_json,
                        nullptr, nullptr, nullptr, false);
     shared->printMeter(&shared_result, nullptr, nullptr, ';', &shared_json,
                        nullptr, nullptr, nullptr, false);
     assert(normal_json == shared_json);
+
+    auto fallback = createMeter(&info);
+    bool fallback_match = false;
+    std::vector<Address> fallback_addresses;
+    Telegram fallback_result(false);
+    assert(fallback->handleTelegram(about, frame, true, &fallback_addresses,
+                                    &fallback_match, &fallback_result));
+    assert(fallback_match && fallback_result.explanations.empty());
+    assert(fallback_result.parsed == normal_result.parsed);
   }
 }
 
@@ -73,12 +103,20 @@ int main() {
   const char *compact =
       "23442d2c998734761b168d2087d19ead217f1779eda86ab6"
       "710008190000081900007f13";
+  const char *compact5 =
+      "37446850336633663943a210672c866100181c01000480794435d500000000"
+      "00000000000000000000000000000000000000000000000000";
+  const char *vario451 =
+      "374468506549235827c3a2129f25383300a8622600008200800a2af8621151"
+      "75552877a36f26c9ab1cb24400000004000000000004908002";
   check("qwater", "12230094", short_header, true);
   check("qwater", "12230095", short_header, false);
   check("qwater", "1223*", short_header, true);
   check("qwater", "66666666", long_header, true);
   check("qwater", "36682268", long_header, true);
   check("multical21", "76348799", compact, true);
+  check("compact5", "66336633", compact5, true);
+  check("vario451", "58234965", vario451, true);
 
   std::vector<uchar> bytes;
   assert(hex2bin(short_header, &bytes));
@@ -86,6 +124,7 @@ int main() {
   esphome::wmbus_radio::Frame frame(&packet);
   Telegram *header = frame.address_header();
   assert(header != nullptr && header->addresses.front().id == "12230094");
+  assert(header->explanations.empty() && !header->collectsExplanations());
   assert(frame.address_header() == header);
 
   MeterInfo other_info, matching_info;

@@ -763,10 +763,12 @@ bool MeterCommonImplementation::handleTelegram(
     std::vector<Address> *addresses, bool *id_match, Telegram *out_analyzed,
     Telegram *parsed_header) {
   std::unique_ptr<Telegram> tp;
+  const bool collect_explanations =
+      out_analyzed == NULL || out_analyzed->collectsExplanations();
   Telegram *header = parsed_header;
   bool ok = true;
   if (header == NULL) {
-    tp.reset(new Telegram());
+    tp.reset(new Telegram(collect_explanations));
     tp->about = about;
     ok = tp->parseHeader(input_frame);
     header = tp.get();
@@ -780,7 +782,7 @@ bool MeterCommonImplementation::handleTelegram(
   }
 
   if (!tp) {
-    tp.reset(new Telegram());
+    tp.reset(new Telegram(collect_explanations));
     tp->about = about;
     tp->addresses = header->addresses;
   }

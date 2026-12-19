@@ -55,6 +55,7 @@ test: $(BUILD)/decode $(BUILD)/decode_esphome_tz $(BUILD)/routing
 	$(BUILD)/routing
 	python3 ../run_driver_tests.py --decoder $(BUILD)/decode $(ARGS)
 	WMBUS_TEST_SHARED_HEADER=1 python3 ../run_driver_tests.py --decoder $(BUILD)/decode $(ARGS)
+	WMBUS_TEST_SHARED_HEADER=1 WMBUS_TEST_NO_EXPLANATIONS=1 python3 ../run_driver_tests.py --decoder $(BUILD)/decode $(ARGS)
 	@echo "--- again as on ESPHome (localtime_r replaced, mktime in UTC)"
 	TZ=UTC python3 ../run_driver_tests.py --decoder $(BUILD)/decode_esphome_tz $(ARGS)
 
