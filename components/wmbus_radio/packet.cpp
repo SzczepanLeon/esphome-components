@@ -155,10 +155,39 @@ Frame::Frame(Packet *packet)
     : data_(std::move(packet->data_)), link_mode_(packet->link_mode_),
       rssi_(packet->rssi_), format_(packet->frame_format_) {}
 
+Frame::Frame(const Frame &other)
+    : data_(other.data_), link_mode_(other.link_mode_), rssi_(other.rssi_),
+      format_(other.format_), handlers_count_(other.handlers_count_) {}
+
+Frame &Frame::operator=(const Frame &other) {
+  if (this != &other) {
+    this->data_ = other.data_;
+    this->link_mode_ = other.link_mode_;
+    this->rssi_ = other.rssi_;
+    this->format_ = other.format_;
+    this->handlers_count_ = other.handlers_count_;
+    this->header_.reset();
+    this->header_data_.clear();
+    this->header_valid_ = false;
+  }
+  return *this;
+}
+
 std::vector<uint8_t> &Frame::data() { return this->data_; }
 LinkMode Frame::link_mode() { return this->link_mode_; }
 int8_t Frame::rssi() { return this->rssi_; }
 std::string Frame::format() { return this->format_; }
+
+Telegram *Frame::address_header() {
+  if (!this->header_ || this->header_data_ != this->data_) {
+    this->header_data_ = this->data_;
+    this->header_ = std::make_unique<Telegram>();
+    this->header_valid_ = this->header_->parseWMBUSHeader(this->data_, true);
+    std::vector<uchar>().swap(this->header_->parsed);
+    std::vector<Explanation>().swap(this->header_->explanations);
+  }
+  return this->header_valid_ ? this->header_.get() : nullptr;
+}
 
 std::vector<uint8_t> Frame::as_raw() { return this->data_; }
 std::string Frame::as_hex() { return format_hex(this->data_); }

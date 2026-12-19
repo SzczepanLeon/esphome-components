@@ -462,7 +462,9 @@ public:
   bool parseMBUSHeader(std::vector<uchar> &input_frame);
   bool parseMBUS(std::vector<uchar> &input_frame, MeterKeys *mk, bool warn);
 
-  bool parseWMBUSHeader(std::vector<uchar> &input_frame);
+  // addresses_only skips payload parsing and collects header addresses only.
+  bool parseWMBUSHeader(std::vector<uchar> &input_frame,
+                        bool addresses_only = false);
   bool parseWMBUS(std::vector<uchar> &input_frame, MeterKeys *mk, bool warn);
 
   bool parseHANHeader(std::vector<uchar> &input_frame);
@@ -522,7 +524,8 @@ private:
   bool parseELL(std::vector<uchar>::iterator &pos);
   bool parseNWL(std::vector<uchar>::iterator &pos);
   bool parseAFL(std::vector<uchar>::iterator &pos);
-  bool parseTPL(std::vector<uchar>::iterator &pos);
+  bool parseTPL(std::vector<uchar>::iterator &pos,
+                bool addresses_only = false);
 
   void printDLL();
   void printELL();

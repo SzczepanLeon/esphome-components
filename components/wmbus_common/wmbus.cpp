@@ -2036,7 +2036,8 @@ bool Telegram::parse_TPL_7A(std::vector<uchar>::iterator &pos) {
   return true;
 }
 
-bool Telegram::parseTPL(std::vector<uchar>::iterator &pos) {
+bool Telegram::parseTPL(std::vector<uchar>::iterator &pos,
+                        bool addresses_only) {
   int remaining = std::distance(pos, frame.end());
   if (remaining == 0)
     return false;
@@ -2066,6 +2067,12 @@ bool Telegram::parseTPL(std::vector<uchar>::iterator &pos) {
 
   if (remaining < len + 1 && !mfct_specific)
     return expectedMore(__LINE__);
+
+  if (addresses_only) {
+    if (tpl_ci == CI_Field_Values::TPL_72)
+      return parseLongTPL(pos);
+    return true;
+  }
 
   switch (tpl_ci) {
   case CI_Field_Values::TPL_72:
@@ -2132,7 +2139,8 @@ bool Telegram::parseHeader(std::vector<uchar> &input_frame) {
   return false;
 }
 
-bool Telegram::parseWMBUSHeader(std::vector<uchar> &input_frame) {
+bool Telegram::parseWMBUSHeader(std::vector<uchar> &input_frame,
+                                 bool addresses_only) {
   assert(about.type == FrameType::WMBUS);
 
   bool ok;
@@ -2171,7 +2179,7 @@ bool Telegram::parseWMBUSHeader(std::vector<uchar> &input_frame) {
   if (!ok)
     return true;
 
-  ok = parseTPL(pos);
+  ok = parseTPL(pos, addresses_only);
   if (!ok)
     return true;
 

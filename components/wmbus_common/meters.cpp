@@ -760,33 +760,46 @@ std::string concatFields(Meter *m, Telegram *t, char c,
 
 bool MeterCommonImplementation::handleTelegram(
     AboutTelegram &about, std::vector<uchar> input_frame, bool simulated,
-    std::vector<Address> *addresses, bool *id_match, Telegram *out_analyzed) {
-  std::unique_ptr<Telegram> tp(new Telegram());
-  Telegram &t = *tp;
-  t.about = about;
-  bool ok = t.parseHeader(input_frame);
+    std::vector<Address> *addresses, bool *id_match, Telegram *out_analyzed,
+    Telegram *parsed_header) {
+  std::unique_ptr<Telegram> tp;
+  Telegram *header = parsed_header;
+  bool ok = true;
+  if (header == NULL) {
+    tp.reset(new Telegram());
+    tp->about = about;
+    ok = tp->parseHeader(input_frame);
+    header = tp.get();
+  }
 
+  *addresses = header->addresses;
+
+  if (!ok || !isTelegramForMeter(header, this, NULL)) {
+    // This telegram is not intended for this meter.
+    return false;
+  }
+
+  if (!tp) {
+    tp.reset(new Telegram());
+    tp->about = about;
+    tp->addresses = header->addresses;
+  }
+  Telegram &t = *tp;
   if (simulated)
     t.markAsSimulated();
   if (out_analyzed != NULL)
     t.markAsBeingAnalyzed();
 
-  *addresses = t.addresses;
-
-  if (!ok || !isTelegramForMeter(&t, this, NULL)) {
-    // This telegram is not intended for this meter.
-    return false;
-  }
-
   *id_match = true;
+  t.meter = this;
 
   verbose("(meter) %s(%d) %s  handling telegram from %s\n", name().c_str(),
           index(), driverName().str().c_str(),
-          t.addresses.back().str().c_str());
+          header->addresses.back().str().c_str());
 
   std::string msg = bin2hex(input_frame);
   debug("(meter) %s %s \"%s\"\n", name().c_str(),
-        t.addresses.back().str().c_str(), msg.c_str());
+        header->addresses.back().str().c_str(), msg.c_str());
 
   // For older meters with manufacturer specific data without a nice 0f dif
   // marker.
@@ -1302,7 +1315,11 @@ void MeterCommonImplementation::printMeter(
       if (nf.field_info->printProperties().hasHIDE())
         continue;
 
-      std::string out = nf.field_info->renderJson(this, &nf.dv_entry);
+      DVEntry entry;
+      entry.storage_nr = nf.storage_nr;
+      entry.tariff_nr = nf.tariff_nr;
+      entry.subunit_nr = nf.subunit_nr;
+      std::string out = nf.field_info->renderJson(this, &entry);
       s += indent + out + "," + newline;
 
       if (first && getDetailedFirst()) {

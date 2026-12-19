@@ -98,12 +98,16 @@ void Meter::handle_frame(wmbus_radio::Frame *frame) {
   auto about =
       AboutTelegram(App.get_friendly_name(), frame->rssi(), FrameType::WMBUS);
 
+  Telegram *header = frame->address_header();
+  if (header == nullptr)
+    return;
+
   std::vector<Address> adresses;
   bool id_match = false;
   auto telegram = std::make_unique<Telegram>();
 
   this->meter->handleTelegram(about, frame->data(), false, &adresses, &id_match,
-                              telegram.get());
+                              telegram.get(), header);
 
   if (id_match) {
     this->last_telegram = std::move(telegram);
