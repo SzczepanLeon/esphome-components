@@ -11,7 +11,7 @@ SOURCES  := $(wildcard $(SRC_DIR)/*.cpp)
 OBJECTS  := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD)/%.o,$(SOURCES))
 
 .PHONY: all test clean
-all: $(BUILD)/decode $(BUILD)/decode_esphome_tz
+all: $(BUILD)/decode $(BUILD)/decode_esphome_tz $(BUILD)/routing
 
 $(BUILD)/%.o: $(SRC_DIR)/%.cpp $(wildcard $(SRC_DIR)/*.h) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
@@ -29,6 +29,18 @@ $(BUILD)/decode.o: decode.cpp ../../components/wmbus_meter/field_text.h $(BUILD)
 $(BUILD)/decode: $(OBJECTS) $(BUILD)/decode.o
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
+$(BUILD)/routing.o: routing.cpp ../../components/wmbus_radio/packet.h $(wildcard $(SRC_DIR)/*.h) $(BUILD)/inc/esphome/components | $(BUILD)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD)/packet.o: ../../components/wmbus_radio/packet.cpp ../../components/wmbus_radio/packet.h ../../components/wmbus_radio/decode3of6.h $(wildcard $(SRC_DIR)/*.h) $(BUILD)/inc/esphome/components | $(BUILD)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD)/decode3of6.o: ../../components/wmbus_radio/decode3of6.cpp ../../components/wmbus_radio/decode3of6.h $(BUILD)/inc/esphome/components | $(BUILD)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD)/routing: $(OBJECTS) $(BUILD)/routing.o $(BUILD)/packet.o $(BUILD)/decode3of6.o
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
 # Same decoder with ESPHome's localtime_r() override (see the shim).
 $(BUILD)/esphome_localtime_shim.o: esphome_localtime_shim.cpp | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
@@ -39,8 +51,11 @@ $(BUILD)/decode_esphome_tz: $(OBJECTS) $(BUILD)/decode.o $(BUILD)/esphome_localt
 $(BUILD):
 	mkdir -p $@
 
-test: $(BUILD)/decode $(BUILD)/decode_esphome_tz
+test: $(BUILD)/decode $(BUILD)/decode_esphome_tz $(BUILD)/routing
+	$(BUILD)/routing
 	python3 ../run_driver_tests.py --decoder $(BUILD)/decode $(ARGS)
+	WMBUS_TEST_SHARED_HEADER=1 python3 ../run_driver_tests.py --decoder $(BUILD)/decode $(ARGS)
+	WMBUS_TEST_SHARED_HEADER=1 WMBUS_TEST_NO_EXPLANATIONS=1 python3 ../run_driver_tests.py --decoder $(BUILD)/decode $(ARGS)
 	@echo "--- again as on ESPHome (localtime_r replaced, mktime in UTC)"
 	TZ=UTC python3 ../run_driver_tests.py --decoder $(BUILD)/decode_esphome_tz $(ARGS)
 

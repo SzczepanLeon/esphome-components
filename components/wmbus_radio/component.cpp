@@ -63,12 +63,12 @@ void Radio::loop() {
     ESP_LOGV(TAG, "Telegram handled by %d handlers", frame->handlers_count());
   else {
     ESP_LOGW(TAG, "Telegram not handled by any handler");
-    Telegram t;
-    if (t.parseHeader(frame->data()) && t.addresses.empty()) {
+    Telegram *header = frame->address_header();
+    if (header == nullptr || header->addresses.empty()) {
       ESP_LOGW(TAG, "Check if telegram can be parsed on:");
     } else {
       ESP_LOGW(TAG, "Check if telegram with address %s can be parsed on:",
-               t.addresses.back().id.c_str());
+               header->addresses.back().id.c_str());
     }
     ESP_LOGW(TAG,
              (std::string{"https://wmbusmeters.org/analyze/"} + frame->as_hex())

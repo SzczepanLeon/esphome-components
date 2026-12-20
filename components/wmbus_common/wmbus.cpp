@@ -892,16 +892,18 @@ void Telegram::addExplanationAndIncrementPos(std::vector<uchar>::iterator &pos,
                                              int len, KindOfData k,
                                              Understanding u, const char *fmt,
                                              ...) {
-  char buf[1024];
-  buf[1023] = 0;
+  if (collect_explanations_) {
+    char buf[1024];
+    buf[1023] = 0;
 
-  va_list args;
-  va_start(args, fmt);
-  vsnprintf(buf, 1023, fmt, args);
-  va_end(args);
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(buf, 1023, fmt, args);
+    va_end(args);
 
-  Explanation e(parsed.size(), len, buf, k, u);
-  explanations.push_back(e);
+    Explanation e(parsed.size(), len, buf, k, u);
+    explanations.push_back(e);
+  }
   parsed.insert(parsed.end(), pos, pos + len);
   pos += len;
 }
@@ -909,6 +911,9 @@ void Telegram::addExplanationAndIncrementPos(std::vector<uchar>::iterator &pos,
 void Telegram::setExplanation(std::vector<uchar>::iterator &pos, int len,
                               KindOfData k, Understanding u, const char *fmt,
                               ...) {
+  if (!collect_explanations_)
+    return;
+
   char buf[1024];
   buf[1023] = 0;
 
@@ -926,6 +931,9 @@ void Telegram::addMoreExplanation(int pos, std::string json) {
 }
 
 void Telegram::addMoreExplanation(int pos, const char *fmt, ...) {
+  if (!collect_explanations_)
+    return;
+
   char buf[1024];
 
   buf[1023] = 0;
@@ -956,6 +964,9 @@ void Telegram::addMoreExplanation(int pos, const char *fmt, ...) {
 
 void Telegram::addSpecialExplanation(int offset, int len, KindOfData k,
                                      Understanding u, const char *fmt, ...) {
+  if (!collect_explanations_)
+    return;
+
   char buf[1024];
   buf[1023] = 0;
 
@@ -2036,7 +2047,8 @@ bool Telegram::parse_TPL_7A(std::vector<uchar>::iterator &pos) {
   return true;
 }
 
-bool Telegram::parseTPL(std::vector<uchar>::iterator &pos) {
+bool Telegram::parseTPL(std::vector<uchar>::iterator &pos,
+                        bool addresses_only) {
   int remaining = std::distance(pos, frame.end());
   if (remaining == 0)
     return false;
@@ -2066,6 +2078,12 @@ bool Telegram::parseTPL(std::vector<uchar>::iterator &pos) {
 
   if (remaining < len + 1 && !mfct_specific)
     return expectedMore(__LINE__);
+
+  if (addresses_only) {
+    if (tpl_ci == CI_Field_Values::TPL_72)
+      return parseLongTPL(pos);
+    return true;
+  }
 
   switch (tpl_ci) {
   case CI_Field_Values::TPL_72:
@@ -2132,7 +2150,8 @@ bool Telegram::parseHeader(std::vector<uchar> &input_frame) {
   return false;
 }
 
-bool Telegram::parseWMBUSHeader(std::vector<uchar> &input_frame) {
+bool Telegram::parseWMBUSHeader(std::vector<uchar> &input_frame,
+                                 bool addresses_only) {
   assert(about.type == FrameType::WMBUS);
 
   bool ok;
@@ -2171,7 +2190,7 @@ bool Telegram::parseWMBUSHeader(std::vector<uchar> &input_frame) {
   if (!ok)
     return true;
 
-  ok = parseTPL(pos);
+  ok = parseTPL(pos, addresses_only);
   if (!ok)
     return true;
 
@@ -2329,6 +2348,11 @@ bool Telegram::parseHAN(std::vector<uchar> &input_frame, MeterKeys *mk,
 }
 
 void Telegram::explainParse(std::string intro, int from) {
+  if (!collect_explanations_) {
+    warning("(wmbus) cannot explain telegram: explanations were not collected\n");
+    return;
+  }
+
   for (auto &p : explanations) {
     // Protocol or content?
     const char *c = p.kind == KindOfData::PROTOCOL ? " " : "C";
@@ -2423,6 +2447,15 @@ std::string renderAnalysisAsJson(std::vector<Explanation> &explanations) {
 
 std::string Telegram::analyzeParse(OutputFormat format, int *content_length,
                                    int *understood_content_length) {
+  if (!collect_explanations_) {
+    *content_length = -1;
+    *understood_content_length = -1;
+    warning("(wmbus) cannot analyze telegram: explanations were not collected\n");
+    if (format == OutputFormat::JSON)
+      return "{\"error\":\"explanations were not collected\"}\n";
+    return "ERROR: explanations were not collected\n";
+  }
+
   int u = 0;
   int l = 0;
 

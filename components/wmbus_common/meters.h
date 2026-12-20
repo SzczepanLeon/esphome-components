@@ -464,11 +464,14 @@ struct Meter {
   // The handleTelegram expects an input_frame where the DLL crcs have been
   // removed. Returns true of this meter handled this telegram! Sets id_match to
   // true, if there was an id match, even though the telegram could not be
-  // properly handled.
+  // properly handled. A supplied parsed_header must have been successfully
+  // parsed from this same frame and may be reused for other meters. The
+  // output telegram's explanation setting controls parsing when supplied.
   virtual bool handleTelegram(AboutTelegram &about,
                               std::vector<uchar> input_frame, bool simulated,
                               std::vector<Address> *addresses, bool *id_match,
-                              Telegram *out_t = NULL) = 0;
+                              Telegram *out_t = NULL,
+                              Telegram *parsed_header = NULL) = 0;
   virtual MeterKeys *meterKeys() = 0;
 
   virtual void addExtraCalculatedField(std::string ecf) = 0;

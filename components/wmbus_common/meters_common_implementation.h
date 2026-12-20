@@ -35,13 +35,17 @@ struct NumericField {
   Unit unit{};
   double value{};
   FieldInfo *field_info{};
-  DVEntry dv_entry{};
+  // Only these DVEntry members are needed to render interpolated field names.
+  StorageNr storage_nr{0};
+  TariffNr tariff_nr{0};
+  SubUnitNr subunit_nr{0};
 
   NumericField() {}
   NumericField(Unit u, double v, FieldInfo *f)
       : unit(u), value(v), field_info(f) {}
   NumericField(Unit u, double v, FieldInfo *f, DVEntry &dve)
-      : unit(u), value(v), field_info(f), dv_entry(dve) {}
+      : unit(u), value(v), field_info(f), storage_nr(dve.storage_nr),
+        tariff_nr(dve.tariff_nr), subunit_nr(dve.subunit_nr) {}
 };
 
 struct StringField {
@@ -175,7 +179,8 @@ protected:
 
   bool handleTelegram(AboutTelegram &about, std::vector<uchar> frame,
                       bool simulated, std::vector<Address> *addresses,
-                      bool *id_match, Telegram *out_analyzed = NULL);
+                      bool *id_match, Telegram *out_analyzed = NULL,
+                      Telegram *parsed_header = NULL);
   void createMeterEnv(std::string id, std::vector<std::string> *envs,
                       std::vector<std::string>
                           *more_json); // Add this json "key"="value" strings.

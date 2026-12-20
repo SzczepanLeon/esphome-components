@@ -10,8 +10,11 @@
 //   3. one "<field>=<value>" line per requested text field, read the way the
 //      wmbus_meter text sensor reads it ("<field>=<none>" if it has no value)
 // Exit code 0 if the meter handled the telegram, 1 if it did not, 2 on bad usage.
+// WMBUS_TEST_SHARED_HEADER exercises the radio's shared address-header path.
+// WMBUS_TEST_NO_EXPLANATIONS exercises normal low-memory meter processing.
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -63,8 +66,18 @@ int main(int argc, char **argv) {
   AboutTelegram about("test", 0, FrameType::WMBUS);
   std::vector<Address> addresses;
   bool id_match = false;
-  Telegram t;
-  bool handled = meter->handleTelegram(about, frame, true, &addresses, &id_match, &t);
+  Telegram t(std::getenv("WMBUS_TEST_NO_EXPLANATIONS") == nullptr);
+  Telegram header(std::getenv("WMBUS_TEST_NO_EXPLANATIONS") == nullptr);
+  Telegram *parsed_header = nullptr;
+  if (std::getenv("WMBUS_TEST_SHARED_HEADER") != nullptr) {
+    if (!header.parseWMBUSHeader(frame, true)) {
+      std::fprintf(stderr, "cannot parse telegram header\n");
+      return 1;
+    }
+    parsed_header = &header;
+  }
+  bool handled = meter->handleTelegram(about, frame, true, &addresses, &id_match,
+                                       &t, parsed_header);
   if (!handled) {
     std::fprintf(stderr, "telegram not handled (id_match=%d)\n", id_match ? 1 : 0);
     return 1;

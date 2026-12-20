@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <ctime>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -44,6 +45,10 @@ protected:
 struct Frame {
 public:
   Frame(Packet *packet);
+  Frame(const Frame &other);
+  Frame &operator=(const Frame &other);
+  Frame(Frame &&) = default;
+  Frame &operator=(Frame &&) = default;
 
   std::vector<uint8_t> &data();
   LinkMode link_mode();
@@ -54,6 +59,8 @@ public:
   std::string as_hex();
   std::string as_rtlwmbus();
 
+  // The returned telegram contains only information needed for address matching.
+  Telegram *address_header();
   void mark_as_handled();
   uint8_t handlers_count();
 
@@ -63,6 +70,9 @@ protected:
   int8_t rssi_;
   std::string format_;
   uint8_t handlers_count_ = 0;
+  std::unique_ptr<Telegram> header_;
+  std::vector<uint8_t> header_data_;
+  bool header_valid_ = false;
 };
 
 } // namespace wmbus_radio
