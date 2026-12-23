@@ -166,7 +166,11 @@ public:
   bool read_in_task(uint8_t *buffer, size_t length, uint32_t offset) override;
   gpio::InterruptType get_interrupt_type() override { return gpio::INTERRUPT_FALLING_EDGE; }
   void restart_rx() override;
-  uint32_t idle_refresh_interval_ms() override { return 50; }
+  // Each idle restart (SIDLE, SFRX, SRX with FS_AUTOCAL) leaves the receiver
+  // deaf for ~1-1.6 ms. At 50 ms that dropped ~3% of C1 telegrams at -27 dBm
+  // (1035 telegrams, 2026-12-20/21). 1 s still frees a stuck receiver quickly
+  // (the reason for #469) but cuts the deaf time to ~0.15%.
+  uint32_t idle_refresh_interval_ms() override { return 1000; }
   bool idle_restart_ready() override;
   int8_t get_rssi() override;
   const char *get_name() override;
