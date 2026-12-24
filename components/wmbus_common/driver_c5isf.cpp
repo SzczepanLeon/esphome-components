@@ -123,7 +123,8 @@ namespace
                             { 3, "SHORT_CIRCUIT_RETURN_SENSOR" }, // Short circuit return sensor / Check sensors
                             { 2, "TEMP_ABOVE_RANGE" }, // Temperature above of measuring range
                             { 1, "TEMP_BELOW_RANGE" }, // Temperature below of measuring range
-                        }
+                        },
+                        4095 // Sum of all known decimal flags; report larger raw values as unknown.
                     },
                 },
             });
@@ -303,5 +304,47 @@ namespace
 // {"_":"telegram","media":"heat","meter":"c5isf","name":"Heat","id":"32002044","total_energy_consumption_kwh":3792,"total_volume_m3":363.186,"status":"OK","prev_1_month":"2022-05-01","prev_1_month_kwh":3264,"due_energy_consumption_kwh":0,"due_date":"2022-01-01","volume_flow_m3h":0,"power_kw":0,"total_energy_consumption_last_month_kwh":3264,"max_power_last_month_kw":9,"flow_temperature_c":66.31,"return_temperature_c":51.25,"timestamp":"1111-11-11T11:11:11Z"}
 // |Heat;32002044;3792;363.186;OK;1111-11-11 11:11.11
 
+
+// Test: Unknown4096 c5isf 00000001 NOKEY
+// Synthetic telegram derived from an existing fixture; only meter ID and FD17 changed.
+// telegram=|5E44496A0100000088047A0A0050052F2F_04061A0000000413C20800008404060000000082046CC121043BA4000000042D1900000002591216025DE21002FD17001084800106000000008280016CC121948001AE25000000002F2F2F2F2F2F|
+// {"_":"telegram","media":"heat","meter":"c5isf","name":"Unknown4096","id":"00000001","due_energy_consumption_kwh":0,"flow_temperature_c":56.5,"max_power_last_month_kw":0,"power_kw":2.5,"prev_1_month_kwh":0,"return_temperature_c":43.22,"total_energy_consumption_kwh":26,"total_energy_consumption_last_month_kwh":0,"total_volume_m3":2.242,"volume_flow_m3h":0.164,"due_date":"2022-01-01","prev_1_month":"2022-01-01","status":"ERROR_FLAGS_UNKNOWN_4096","timestamp":"1111-11-11T11:11:11Z","device":"test","rssi_dbm":0}
+// |Unknown4096;00000001;26;2.242;ERROR_FLAGS_UNKNOWN_4096;1111-11-11 11:11.11
+
+// Test: Unknown9999 c5isf 00000001 NOKEY
+// Synthetic telegram derived from an existing fixture; only meter ID and FD17 changed.
+// telegram=|5E44496A0100000088047A0A0050052F2F_04061A0000000413C20800008404060000000082046CC121043BA4000000042D1900000002591216025DE21002FD170F2784800106000000008280016CC121948001AE25000000002F2F2F2F2F2F|
+// {"_":"telegram","media":"heat","meter":"c5isf","name":"Unknown9999","id":"00000001","due_energy_consumption_kwh":0,"flow_temperature_c":56.5,"max_power_last_month_kw":0,"power_kw":2.5,"prev_1_month_kwh":0,"return_temperature_c":43.22,"total_energy_consumption_kwh":26,"total_energy_consumption_last_month_kwh":0,"total_volume_m3":2.242,"volume_flow_m3h":0.164,"due_date":"2022-01-01","prev_1_month":"2022-01-01","status":"ERROR_FLAGS_UNKNOWN_9999","timestamp":"1111-11-11T11:11:11Z","device":"test","rssi_dbm":0}
+// |Unknown9999;00000001;26;2.242;ERROR_FLAGS_UNKNOWN_9999;1111-11-11 11:11.11
+
+// Test: Unknown19998 c5isf 00000001 NOKEY
+// Synthetic telegram derived from an existing fixture; only meter ID and FD17 changed.
+// telegram=|5E44496A0100000088047A0A0050052F2F_04061A0000000413C20800008404060000000082046CC121043BA4000000042D1900000002591216025DE21002FD171E4E84800106000000008280016CC121948001AE25000000002F2F2F2F2F2F|
+// {"_":"telegram","media":"heat","meter":"c5isf","name":"Unknown19998","id":"00000001","due_energy_consumption_kwh":0,"flow_temperature_c":56.5,"max_power_last_month_kw":0,"power_kw":2.5,"prev_1_month_kwh":0,"return_temperature_c":43.22,"total_energy_consumption_kwh":26,"total_energy_consumption_last_month_kwh":0,"total_volume_m3":2.242,"volume_flow_m3h":0.164,"due_date":"2022-01-01","prev_1_month":"2022-01-01","status":"ERROR_FLAGS_UNKNOWN_19998","timestamp":"1111-11-11T11:11:11Z","device":"test","rssi_dbm":0}
+// |Unknown19998;00000001;26;2.242;ERROR_FLAGS_UNKNOWN_19998;1111-11-11 11:11.11
+
+// Test: Unknown65535 c5isf 00000001 NOKEY
+// Synthetic telegram derived from an existing fixture; only meter ID and FD17 changed.
+// telegram=|5E44496A0100000088047A0A0050052F2F_04061A0000000413C20800008404060000000082046CC121043BA4000000042D1900000002591216025DE21002FD17FFFF84800106000000008280016CC121948001AE25000000002F2F2F2F2F2F|
+// {"_":"telegram","media":"heat","meter":"c5isf","name":"Unknown65535","id":"00000001","due_energy_consumption_kwh":0,"flow_temperature_c":56.5,"max_power_last_month_kw":0,"power_kw":2.5,"prev_1_month_kwh":0,"return_temperature_c":43.22,"total_energy_consumption_kwh":26,"total_energy_consumption_last_month_kwh":0,"total_volume_m3":2.242,"volume_flow_m3h":0.164,"due_date":"2022-01-01","prev_1_month":"2022-01-01","status":"ERROR_FLAGS_UNKNOWN_65535","timestamp":"1111-11-11T11:11:11Z","device":"test","rssi_dbm":0}
+// |Unknown65535;00000001;26;2.242;ERROR_FLAGS_UNKNOWN_65535;1111-11-11 11:11.11
+
+// Test: UnknownWithTplError c5isf 00000001 NOKEY
+// Synthetic telegram derived from an existing fixture; only meter ID and FD17 changed.
+// telegram=|E544496A01000000880D7A320200002F2F_04060000000004130000000002FD17001084800106000000008280016C2124C480010600000080C280016CFFFF84810106000000808281016CFFFFC481010600000080C281016CFFFF84820106000000808282016CFFFFC482010600000080C282016CFFFF84830106000000808283016CFFFFC483010600000080C283016CFFFF84840106000000808284016CFFFFC484010600000080C284016CFFFF84850106000000808285016CFFFFC485010600000080C285016CFFFF84860106000000808286016CFFFFC486010600000080C286016CFFFF|
+// {"_":"telegram","media":"heat/cooling load","meter":"c5isf","name":"UnknownWithTplError","id":"00000001","prev_10_month_kwh":-2147483648,"prev_11_month_kwh":-2147483648,"prev_12_month_kwh":-2147483648,"prev_13_month_kwh":-2147483648,"prev_14_month_kwh":-2147483648,"prev_1_month_kwh":0,"prev_2_month_kwh":-2147483648,"prev_3_month_kwh":-2147483648,"prev_4_month_kwh":-2147483648,"prev_5_month_kwh":-2147483648,"prev_6_month_kwh":-2147483648,"prev_7_month_kwh":-2147483648,"prev_8_month_kwh":-2147483648,"prev_9_month_kwh":-2147483648,"total_energy_consumption_kwh":0,"total_energy_consumption_last_month_kwh":0,"total_volume_m3":0,"prev_10_month":"2127-15-31","prev_11_month":"2127-15-31","prev_12_month":"2127-15-31","prev_13_month":"2127-15-31","prev_14_month":"2127-15-31","prev_1_month":"2017-04-01","prev_2_month":"2127-15-31","prev_3_month":"2127-15-31","prev_4_month":"2127-15-31","prev_5_month":"2127-15-31","prev_6_month":"2127-15-31","prev_7_month":"2127-15-31","prev_8_month":"2127-15-31","prev_9_month":"2127-15-31","status":"ERROR ERROR_FLAGS_UNKNOWN_4096","timestamp":"1111-11-11T11:11:11Z","device":"test","rssi_dbm":0}
+// |UnknownWithTplError;00000001;0;0;ERROR ERROR_FLAGS_UNKNOWN_4096;1111-11-11 11:11.11
+
+// Test: KnownCombined1005 c5isf 00000001 NOKEY
+// Synthetic telegram derived from an existing fixture; only meter ID and FD17 changed.
+// telegram=|5E44496A0100000088047A0A0050052F2F_04061A0000000413C20800008404060000000082046CC121043BA4000000042D1900000002591216025DE21002FD17ED0384800106000000008280016CC121948001AE25000000002F2F2F2F2F2F|
+// {"_":"telegram","media":"heat","meter":"c5isf","name":"KnownCombined1005","id":"00000001","due_energy_consumption_kwh":0,"flow_temperature_c":56.5,"max_power_last_month_kw":0,"power_kw":2.5,"prev_1_month_kwh":0,"return_temperature_c":43.22,"total_energy_consumption_kwh":26,"total_energy_consumption_last_month_kwh":0,"total_volume_m3":2.242,"volume_flow_m3h":0.164,"due_date":"2022-01-01","prev_1_month":"2022-01-01","status":"BATTERY_EXPIRED SHORT_CIRCUIT_SUPPLY_SENSOR","timestamp":"1111-11-11T11:11:11Z","device":"test","rssi_dbm":0}
+// |KnownCombined1005;00000001;26;2.242;BATTERY_EXPIRED SHORT_CIRCUIT_SUPPLY_SENSOR;1111-11-11 11:11.11
+
+// Test: KnownMax4095 c5isf 00000001 NOKEY
+// Synthetic telegram derived from an existing fixture; only meter ID and FD17 changed.
+// telegram=|5E44496A0100000088047A0A0050052F2F_04061A0000000413C20800008404060000000082046CC121043BA4000000042D1900000002591216025DE21002FD17FF0F84800106000000008280016CC121948001AE25000000002F2F2F2F2F2F|
+// {"_":"telegram","media":"heat","meter":"c5isf","name":"KnownMax4095","id":"00000001","due_energy_consumption_kwh":0,"flow_temperature_c":56.5,"max_power_last_month_kw":0,"power_kw":2.5,"prev_1_month_kwh":0,"return_temperature_c":43.22,"total_energy_consumption_kwh":26,"total_energy_consumption_last_month_kwh":0,"total_volume_m3":2.242,"volume_flow_m3h":0.164,"due_date":"2022-01-01","prev_1_month":"2022-01-01","status":"AIR_INSIDE BATTERY_EXPIRED DRY ERROR_MEASURING HARDWARE_ERROR1 HARDWARE_ERROR2 HARDWARE_ERROR3 LOW_BATTERY RETURN_SENSOR_INTERRUPTED REVERSE_FLOW SHORT_CIRCUIT_RETURN_SENSOR SHORT_CIRCUIT_SUPPLY_SENSOR SUPPLY_SENSOR_INTERRUPTED TEMP_ABOVE_RANGE TEMP_BELOW_RANGE VALUE_OVERLOAD VERIFICATION_EXPIRED WIRELESS_ERROR","timestamp":"1111-11-11T11:11:11Z","device":"test","rssi_dbm":0}
+// |KnownMax4095;00000001;26;2.242;AIR_INSIDE BATTERY_EXPIRED DRY ERROR_MEASURING HARDWARE_ERROR1 HARDWARE_ERROR2 HARDWARE_ERROR3 LOW_BATTERY RETURN_SENSOR_INTERRUPTED REVERSE_FLOW SHORT_CIRCUIT_RETURN_SENSOR SHORT_CIRCUIT_SUPPLY_SENSOR SUPPLY_SENSOR_INTERRUPTED TEMP_ABOVE_RANGE TEMP_BELOW_RANGE VALUE_OVERLOAD VERIFICATION_EXPIRED WIRELESS_ERROR;1111-11-11 11:11.11
 
 KEEP_DRIVER(c5isf);
