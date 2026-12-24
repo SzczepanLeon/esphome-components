@@ -34,8 +34,7 @@ void Radio::setup() {
 
   ESP_LOGI(TAG, "Receiver task created [%p]", this->receiver_task_handle_);
 
-  this->radio->attach_data_interrupt(Radio::wakeup_receiver_task_from_isr,
-                                     &(this->receiver_task_handle_));
+  this->radio->attach_data_interrupt(Radio::wakeup_receiver_task_from_isr, this);
 }
 
 void Radio::loop() {
@@ -76,9 +75,10 @@ void Radio::loop() {
   }
 }
 
-void Radio::wakeup_receiver_task_from_isr(TaskHandle_t *arg) {
+void Radio::wakeup_receiver_task_from_isr(Radio *arg) {
+  arg->irq_edges_ = arg->irq_edges_ + 1;
   BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-  vTaskNotifyGiveFromISR(*arg, &xHigherPriorityTaskWoken);
+  vTaskNotifyGiveFromISR(arg->receiver_task_handle_, &xHigherPriorityTaskWoken);
   portYIELD_FROM_ISR(xHigherPriorityTaskWoken);
 }
 
@@ -109,6 +109,22 @@ void Radio::receive_frame() {
   }
   if (!got) {
     this->radio->restart_rx();
+    return;
+  }
+
+  // The interrupt can fire with no frame behind it (noise on the IRQ line, an edge
+  // around a restart). Go back to waiting without restarting the receiver, as a
+  // restart may be what raised the interrupt. Blocking for a tick keeps a burst of
+  // such interrupts from starving the main loop, which this task outranks.
+  if (this->radio->idle_restart_ready()) {
+    this->note_spurious_wakeup_();
+    // Many such interrupts are what a radio that lost its configuration looks like.
+    const uint32_t now = millis();
+    if (now - this->last_config_check_ >= 1000) {
+      this->last_config_check_ = now;
+      this->radio->restore_config();
+    }
+    vTaskDelay(1);
     return;
   }
 
@@ -150,6 +166,27 @@ void Radio::receive_frame() {
     packet.release();
   } else
     ESP_LOGW(TAG, "Queue send failed");
+}
+
+void Radio::note_spurious_wakeup_() {
+  this->spurious_wakeups_++;
+  const uint32_t now = millis();
+  if (now - this->last_spurious_log_ < 60000)
+    return;
+  // The task handles at most one wakeup per tick, so the edge count tells a line
+  // that toggles on its own (far more edges than wakeups) from one that follows
+  // this task's own SPI traffic (about as many).
+  const uint32_t edges = this->irq_edges_;
+  const uint32_t seconds = (now - this->last_spurious_log_) / 1000;
+  const int level = this->spurious_wakeups_ > 10 * seconds ? ESPHOME_LOG_LEVEL_WARN
+                                                           : ESPHOME_LOG_LEVEL_DEBUG;
+  esp_log_printf_(level, TAG, __LINE__,
+                  "%lu radio interrupts without data in the last %lu s (%lu edges on the IRQ pin)",
+                  (unsigned long)this->spurious_wakeups_, (unsigned long)seconds,
+                  (unsigned long)(edges - this->last_irq_edges_));
+  this->last_irq_edges_ = edges;
+  this->last_spurious_log_ = now;
+  this->spurious_wakeups_ = 0;
 }
 
 void Radio::receiver_task(Radio *arg) {

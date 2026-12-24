@@ -46,6 +46,9 @@ public:
   virtual uint32_t idle_refresh_interval_ms() { return 0; }
   // True when the receiver is idle (no sync word, empty FIFO) and may be restarted.
   virtual bool idle_restart_ready() { return false; }
+  // Checks that the chip still holds its configuration and writes it again if not.
+  // Returns true if it had to. Called from the receiver task.
+  virtual bool restore_config() { return false; }
   virtual int8_t get_rssi() = 0;
   virtual const char *get_name() = 0;
 
