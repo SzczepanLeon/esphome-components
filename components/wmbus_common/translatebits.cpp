@@ -141,6 +141,14 @@ void handleDecimalsToString(Rule &rule, std::string &out_s, uint64_t bits) {
     return;
   }
 
+  // A driver may bound the raw decimal sum to its documented domain.
+  // Check before modulo, which could otherwise turn an unknown value into OK.
+  if (bits > rule.max_raw_decimal) {
+    out_s += tostrprintf("%s_UNKNOWN_%llu ", rule.name.c_str(),
+                         (unsigned long long) bits);
+    return;
+  }
+
   uint64_t mask = rule.mask.intValue();
 
   if (rule.mask == AutoMask) {

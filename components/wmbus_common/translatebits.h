@@ -92,11 +92,14 @@ struct Rule {
   DefaultMessage
       default_message; // If no bits are set print this, typically "OK" or "".
   std::vector<Map> map;
+  // Optional maximum raw value, used only by DecimalsToString before modulo.
+  uint64_t max_raw_decimal = UINT64_MAX;
 
   Rule(){};
   Rule(std::string n, MapType t, TriggerBits tr, MaskBits mb, std::string dm,
-       std::vector<Map> m)
-      : name(n), type(t), trigger(tr), mask(mb), default_message(dm), map(m) {}
+       std::vector<Map> m, uint64_t max_raw = UINT64_MAX)
+      : name(n), type(t), trigger(tr), mask(mb), default_message(dm), map(m),
+        max_raw_decimal(max_raw) {}
   Rule(std::string n, MapType t)
       : name(n), type(t), trigger(AlwaysTrigger), mask(AutoMask),
         default_message(DefaultMessage("")) {}
