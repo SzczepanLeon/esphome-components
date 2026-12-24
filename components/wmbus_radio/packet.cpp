@@ -10,6 +10,9 @@
 
 #define WMBUS_PREAMBLE_SIZE (3)
 #define WMBUS_MODE_C_SUFIX_LEN (2)
+// Up to 3 invalid symbols: at most 4^3 = 64 CRC checks per frame. With 4, a
+// block's 16-bit CRC sometimes accepted a wrong variant in host tests.
+#define WMBUS_3OF6_MAX_REPAIRED_SYMBOLS (3)
 #define WMBUS_MODE_C_PREAMBLE (0x54)
 #define WMBUS_BLOCK_A_PREAMBLE (0xCD)
 #define WMBUS_BLOCK_B_PREAMBLE (0x3D)
@@ -112,6 +115,17 @@ std::optional<Frame> Packet::convert_to_frame() {
       // TODO: Remove assumption that T1 is always A
       this->frame_format_ = "A";
       auto decoded_data = decode3of6(this->data_);
+      if (!decoded_data) {
+        // A chip or two is often received wrong. Try the valid code words one
+        // chip away and keep the variant whose block CRCs are correct.
+        size_t repaired = 0;
+        decoded_data = repair3of6(
+            this->data_,
+            [](std::vector<uint8_t> &data) { return trimCRCsFrameFormatA(data); },
+            WMBUS_3OF6_MAX_REPAIRED_SYMBOLS, &repaired);
+        if (decoded_data)
+          ESP_LOGD(TAG, "Repaired %zu invalid 3-of-6 symbol(s), CRC ok", repaired);
+      }
       if (decoded_data)
         this->data_ = decoded_data.value();
     } else if (this->link_mode() == LinkMode::C1) {
