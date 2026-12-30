@@ -92,11 +92,9 @@ namespace
             );
 
         /*
-          According to data sheet, there are two status/info bytes, byte A and byte B.
-          Unfortunately we do not now is byte A is the first or second byte. Oh well.
-          Now we guess that A is the hi byte. I.e. 0x8000 is byte A bit 7.
-          In the telegram the byte order is: lo byte first followed by the hi byte.
-          So the defacto telegram bytes would be 0x0080 for byte A bit 7.
+          According to the data sheet, there are two status/info bytes, byte A and byte B.
+          Byte A is sent first, i.e. it is the low byte of the 16 bit value, 0x0080 is
+          byte A bit 7. Its bits 2 to 4 have the same meaning as in the M-Bus status byte.
 
           Byte A:
           bit 7 removal active in the past
@@ -134,22 +132,24 @@ namespace
                         AlwaysTrigger, MaskBits(0xffff),
                         "OK",
                         {
-                            { 0x8000, "WAS_REMOVED" },
-                            { 0x4000, "WAS_TAMPERED" },
-                            { 0x2000, "WAS_LEAKING" },
-                            { 0x1000, "TEMPORARY_ERROR" },
-                            { 0x0800, "PERMANENT_ERROR" },
-                            { 0x0400, "BATTERY_EOL" },
-                            { 0x0200, "ABNORMAL_ERROR" },
-                            // 0x0100 not used
-                            { 0x0080, "BURSTING" },
-                            { 0x0040, "REMOVED" },
-                            { 0x0020, "LEAKING" },
-                            { 0x0010, "WAS_BACKFLOWING" },
-                            { 0x0008, "BACKFLOWING" },
-                            { 0x0004, "WAS_BLOCKED" },
-                            { 0x0002, "UNDERSIZED" },
-                            { 0x0001, "OVERSIZED" }
+                            // Byte B
+                            { 0x8000, "BURSTING" },
+                            { 0x4000, "REMOVED" },
+                            { 0x2000, "LEAKING" },
+                            { 0x1000, "WAS_BACKFLOWING" },
+                            { 0x0800, "BACKFLOWING" },
+                            { 0x0400, "WAS_BLOCKED" },
+                            { 0x0200, "UNDERSIZED" },
+                            { 0x0100, "OVERSIZED" },
+                            // Byte A
+                            { 0x0080, "WAS_REMOVED" },
+                            { 0x0040, "WAS_TAMPERED" },
+                            { 0x0020, "WAS_LEAKING" },
+                            { 0x0010, "TEMPORARY_ERROR" },
+                            { 0x0008, "PERMANENT_ERROR" },
+                            { 0x0004, "BATTERY_EOL" },
+                            { 0x0002, "ABNORMAL_ERROR" }
+                            // 0x0001 not used
                         }
                     },
                 },
@@ -224,6 +224,16 @@ namespace
 // telegram=|6644496A8753155518377221314151496A0106300050052F2F_0C1357000000026CEC2182046CE1218C0413000000808D0493132C33FE00008000008000008000008000008000008000008000008000008000008000008000008000008000008002FD1700002F2F|
 // {"_":"telegram","media":"warm water","meter":"minomess","name":"Zenner_warm","id":"51413121","meter_date":"2023-01-12","total_m3":0.057,"target_m3":80000,"target_date":"2023-01-01","status":"OK","timestamp":"1111-11-11T11:11:11Z"}
 // |Zenner_warm;51413121;0.057;80000;OK;1111-11-11 11:11.11
+
+// Test: Zenner_blocked minomess 21314151 NOKEY
+// telegram=|6644496A4425155518377251413121496A0116360050052F2F_0C1355000000026CEC2182046CE1218C0413FFFFFFFF8D0493132C33FE00008000008000008000008000008000008000008000008000008000008000008000008000008000008002FD1700042F2F|
+// {"_":"telegram","media":"cold water","meter":"minomess","name":"Zenner_blocked","id":"21314151","meter_date":"2023-01-12","total_m3":0.055,"target_date":"2023-01-01","status":"WAS_BLOCKED","timestamp":"1111-11-11T11:11:11Z"}
+// |Zenner_blocked;21314151;0.055;null;WAS_BLOCKED;1111-11-11 11:11.11
+
+// Test: Zenner_leaking minomess 21314151 NOKEY
+// telegram=|6644496A4425155518377251413121496A0116360050052F2F_0C1355000000026CEC2182046CE1218C0413FFFFFFFF8D0493132C33FE00008000008000008000008000008000008000008000008000008000008000008000008000008000008002FD1700202F2F|
+// {"_":"telegram","media":"cold water","meter":"minomess","name":"Zenner_leaking","id":"21314151","meter_date":"2023-01-12","total_m3":0.055,"target_date":"2023-01-01","status":"LEAKING","timestamp":"1111-11-11T11:11:11Z"}
+// |Zenner_leaking;21314151;0.055;null;LEAKING;1111-11-11 11:11.11
 
 
 KEEP_DRIVER(minomess);
