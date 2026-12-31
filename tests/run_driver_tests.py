@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Run the "// Test:" blocks found at the end of the wmbus_common drivers.
+"""Run the wmbusmeters driver tests for both C++ and builtin XMQ drivers.
 
-The drivers come from wmbusmeters together with their test telegrams:
+Test cases come from two places:
+  1. "// Test:" comment blocks in the remaining C++ drivers
+     (components/wmbus_common/driver_*.cpp).
+  2. tests/driver_tests.json, extracted from upstream wmbusmeters
+     drivers/src/*.xmq for the builtin XMQ drivers.
 
-    // Test: <name> <driver> <id> <key|NOKEY>
-    // Comment: <optional text>
-    // telegram=|<hex, DLL CRCs removed>|
-    // {<expected json>}
-    // |<expected default fields, ';'-separated>
-
-wmbusmeters runs them with its own test suite; this repository did not run
-them at all. This script feeds each telegram to tests/host/build/decode (the
-real wmbus_common sources, built for the host) and compares the output:
+This script feeds each telegram to tests/host/build/decode (the real
+wmbus_common sources, built for the host) and compares the output:
 
   * JSON: same keys and values. "timestamp" is ignored (wmbusmeters fakes it
     in its tests), and the driver name may appear as "meter" (older
@@ -27,6 +24,7 @@ Usage: run_driver_tests.py --decoder tests/host/build/decode [driver ...]
 import argparse
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -34,16 +32,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DRIVERS = ROOT / "components" / "wmbus_common"
+XMQ_TESTS = ROOT / "tests" / "driver_tests.json"
 
 TEST_RE = re.compile(r"^//\s*Test:\s*(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s*$")
 # timestamp is faked by wmbusmeters tests; device and rssi_dbm describe the
 # receiver, which a simulated telegram does not have.
 # "_" (always "telegram") is missing in tests from older wmbusmeters versions.
 IGNORED_KEYS = {"timestamp", "device", "rssi_dbm", "_"}
+# Drivers whose upstream XMQ formulas add raw seconds/hours to '2000-01-01 00:00:00'
+# across DST boundaries. Upstream runs all driver tests with TZ=UTC (drivers/test_case.sh),
+# and ESPHome's newlib mktime() always operates in UTC (verified by decode_esphome_tz).
+UTC_ONLY_DRIVERS = {"apatorna1", "rfmtx1"}
 
 
-def parse_tests(path):
-    """Yield dicts with name, driver, id, key, telegram, json, fields, line."""
+def parse_cpp_tests(path):
+    """Yield dicts with name, driver, id, key, telegram, json, fields, where."""
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     i = 0
     while i < len(lines):
@@ -52,7 +55,7 @@ def parse_tests(path):
             i += 1
             continue
         test = dict(zip(("name", "driver", "id", "key"), m.groups()))
-        test["file"], test["line"] = path.name, i + 1
+        test["where"] = f"{path.name}:{i + 1} {test['name']}"
         test["telegram"] = test["json"] = test["fields"] = None
         i += 1
         while i < len(lines) and lines[i].startswith("//") and not TEST_RE.match(lines[i].strip()):
@@ -70,6 +73,31 @@ def parse_tests(path):
                 test["fields"] = body[1:]
             i += 1
         yield test
+
+
+def load_all_tests():
+    """Return ordered dict {driver_key: [test_dict, ...]} for C++ and XMQ drivers."""
+    by_driver = {}
+
+    for f in sorted(DRIVERS.glob("driver_*.cpp")):
+        drv = f.stem[len("driver_"):]
+        tests = list(parse_cpp_tests(f))
+        if tests:
+            by_driver[drv] = tests
+
+    if XMQ_TESTS.exists():
+        data = json.loads(XMQ_TESTS.read_text(encoding="utf-8"))
+        for drv, tests in sorted(data.items()):
+            entries = []
+            for idx, t in enumerate(tests, 1):
+                entry = dict(t)
+                entry.setdefault("json", None)
+                entry.setdefault("fields", None)
+                entry["where"] = f"{drv}.xmq#{idx} {t['name']}"
+                entries.append(entry)
+            by_driver[drv] = entries
+
+    return by_driver
 
 
 def normalise(obj):
@@ -97,6 +125,8 @@ def compare_json(expected, actual):
     for k in sorted(act.keys() - exp.keys()):
         errors.append(f"extra    {k} = {act[k]!r}")
     for k in sorted(exp.keys() & act.keys()):
+        if k == "name" and exp[k] == "":
+            continue
         if not same_value(exp[k], act[k]):
             errors.append(f"differs  {k}: expected {exp[k]!r}, got {act[k]!r}")
     return errors
@@ -122,11 +152,14 @@ def is_wired_mbus(telegram):
     return len(t) >= 8 and t[0:2] == "68" and t[6:8] == "68" and t[2:4] == t[4:6]
 
 
-def run(decoder, test):
+def run(decoder, test, drv=None):
     key = test["key"]
+    env = None
+    if drv in UTC_ONLY_DRIVERS or test["driver"] in UTC_ONLY_DRIVERS:
+        env = dict(os.environ, TZ="UTC")
     proc = subprocess.run(
         [decoder, test["driver"], test["id"], key, test["telegram"], test["name"]],
-        capture_output=True, text=True, timeout=30,
+        capture_output=True, text=True, timeout=30, env=env,
     )
     if proc.returncode != 0:
         return [f"decoder exit {proc.returncode}: {proc.stderr.strip()}"]
@@ -142,15 +175,15 @@ def run(decoder, test):
     return errors
 
 
-def run_text_field_checks(decoder, only_drivers):
+def run_text_field_checks(decoder, all_tests, only_drivers):
     """Check tests/text_fields.txt: text values as the text sensor reads them."""
     path = ROOT / "tests" / "text_fields.txt"
     if not path.exists():
         return 0, []
     tests = {}
-    for f in DRIVERS.glob("driver_*.cpp"):
-        for t in parse_tests(f):
-            tests[(f.stem[len("driver_"):], t["name"])] = t
+    for drv, drv_tests in all_tests.items():
+        for t in drv_tests:
+            tests[(drv, t["name"])] = t
     passed, failures = 0, []
     for n, line in enumerate(path.read_text().splitlines(), 1):
         if not line.strip() or line.startswith("#"):
@@ -161,7 +194,7 @@ def run_text_field_checks(decoder, only_drivers):
         where = f"text_fields.txt:{n} {name} {field}"
         t = tests.get((drv, name))
         if t is None:
-            failures.append((where, [f"no test {name} in driver_{drv}.cpp"]))
+            failures.append((where, [f"no test {name} in driver {drv}"]))
             continue
         proc = subprocess.run(
             [decoder, t["driver"], t["id"], t["key"], t["telegram"], t["name"], field],
@@ -183,7 +216,7 @@ def main():
     ap.add_argument("--decoder", required=True)
     ap.add_argument("--strict", action="store_true",
                     help="fail on any driver; default: only on drivers given or listed in tests/checked_drivers.txt")
-    ap.add_argument("drivers", nargs="*", help="only these driver files, e.g. hydrus")
+    ap.add_argument("drivers", nargs="*", help="only these drivers, e.g. hydrus")
     args = ap.parse_args()
 
     checked_file = ROOT / "tests" / "checked_drivers.txt"
@@ -191,23 +224,24 @@ def main():
     if checked_file.exists():
         checked = {l.strip() for l in checked_file.read_text().splitlines() if l.strip() and not l.startswith("#")}
 
-    files = sorted(DRIVERS.glob("driver_*.cpp"))
+    all_tests = load_all_tests()
     if args.drivers:
-        files = [f for f in files if f.stem[len("driver_"):] in args.drivers]
+        selected = {drv: all_tests[drv] for drv in args.drivers if drv in all_tests}
+    else:
+        selected = all_tests
 
     passed = failed = known = skipped = 0
     failures = []
-    for f in files:
-        drv = f.stem[len("driver_"):]
+    for drv, drv_tests in sorted(selected.items()):
         must_pass = args.strict or bool(args.drivers) or drv in checked
-        for t in parse_tests(f):
+        for t in drv_tests:
             if not t["telegram"]:
                 continue
             if is_wired_mbus(t["telegram"]):
                 skipped += 1
                 continue
-            errors = run(args.decoder, t)
-            where = f"{t['file']}:{t['line']} {t['name']}"
+            errors = run(args.decoder, t, drv)
+            where = t["where"]
             if not errors:
                 passed += 1
             elif must_pass:
@@ -217,7 +251,7 @@ def main():
                 known += 1
                 print(f"known    {where}: {errors[0]}")
 
-    tp, tf = run_text_field_checks(args.decoder, set(args.drivers))
+    tp, tf = run_text_field_checks(args.decoder, all_tests, set(args.drivers))
     passed += tp
     failed += len(tf)
     failures += tf

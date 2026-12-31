@@ -2,7 +2,7 @@
 # <driver> <test name from the driver's "// Test:" block> <field> <expected>
 # <none> = the text sensor gets no value for this field.
 hydrus Hydrus20      status           OK
-hydrus Hydrus20Error status           ERROR_FLAGS_1
+hydrus Water2        status           TPL_STS_192
 hydrus Hydrus20      target_datetime  2026-08-31 23:59
 hydrus HydrusAES     at_date          2020-12-31
 hydrus HydrusAES     meter_datetime   2021-01-23 08:27

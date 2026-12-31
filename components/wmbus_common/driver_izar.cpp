@@ -17,8 +17,12 @@
  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include"always.h"
+#include"log.h"
 #include"meters_common_implementation.h"
 #include"manufacturer_specificities.h"
+
+using namespace std;
 
 namespace
 {
@@ -39,7 +43,7 @@ namespace
         bool mechanical_fraud_previously;
     };
 
-    struct Driver : public virtual MeterCommonImplementation
+    struct Driver : public MeterCommonImplementation
     {
         Driver(MeterInfo &mi, DriverInfo &di);
 
@@ -47,17 +51,18 @@ namespace
 
     private:
 
-        std::string currentAlarmsText(IzarAlarms &alarms);
-        std::string previousAlarmsText(IzarAlarms &alarms);
+        string currentAlarmsText(IzarAlarms &alarms);
+        string previousAlarmsText(IzarAlarms &alarms);
 
-        std::vector<uchar> decodePrios(const std::vector<uchar> &origin, const std::vector<uchar> &payload, uint32_t key);
+        vector<uchar> decodePrios(const vector<uchar> &origin, const vector<uchar> &payload, uint32_t key);
 
-        std::vector<uint32_t> keys;
+        vector<uint32_t> keys;
     };
 
-    static bool ok = registerDriver([](DriverInfo&di)
+    static bool ok = staticRegisterDriver([](DriverInfo&di)
     {
         di.setName("izar");
+        di.setDeprecatedBy("izarv2, upgrade before 2026-12-01");
         di.setDefaultFields("name,id,prefix,serial_number,total_m3,last_month_total_m3,"
                             "last_month_measure_date,"
                             "remaining_battery_life_y,"
@@ -67,16 +72,16 @@ namespace
                             "manufacture_year,timestamp");
         di.setMeterType(MeterType::WaterMeter);
         di.addLinkMode(LinkMode::T1);
-        di.addDetection(MANUFACTURER_HYD,  0x07,  0x85);
-        di.addDetection(MANUFACTURER_SAP,  0x15,    -1);
-        di.addDetection(MANUFACTURER_SAP,  0x04,    -1);
-        di.addDetection(MANUFACTURER_SAP,  0x07,  0x00);
-        di.addDetection(MANUFACTURER_DME,  0x07,  0x78);
-        di.addDetection(MANUFACTURER_DME,  0x06,  0x78);
-        di.addDetection(MANUFACTURER_HYD,  0x07,  0x86);
+        // di.addMVT(MANUFACTURER_HYD,  0x85, 0x07);
+        // di.addMVT(MANUFACTURER_SAP,  -1, 0x15);
+        // di.addMVT(MANUFACTURER_SAP,  -1, 0x04);
+        // di.addMVT(MANUFACTURER_SAP,  0x00, 0x07);
+        // di.addMVT(MANUFACTURER_DME,  0x78, 0x07);
+        // di.addMVT(MANUFACTURER_DME,  0x78, 0x06);
+        // di.addMVT(MANUFACTURER_HYD,  0x86, 0x07);
         di.usesProcessContent();
 
-        di.setConstructor([](MeterInfo& mi, DriverInfo& di){ return std::shared_ptr<Meter>(new Driver(mi, di)); });
+        di.setConstructor([](MeterInfo& mi, DriverInfo& di){ return shared_ptr<Meter>(new Driver(mi, di)); });
     });
 
     Driver::Driver(MeterInfo &mi, DriverInfo &di) : MeterCommonImplementation(mi, di)
@@ -126,11 +131,15 @@ namespace
         addStringField("manufacture_year",
                        "The year during which the meter was manufactured.",
                        DEFAULT_PRINT_PROPERTIES);
+
+        addStringField("manufacture_y",
+                       "The year during which the meter was manufactured.",
+                       DEFAULT_PRINT_PROPERTIES|PrintProperty::HIDE);
     }
 
-    std::string Driver::currentAlarmsText(IzarAlarms &alarms)
+    string Driver::currentAlarmsText(IzarAlarms &alarms)
     {
-        std::string s;
+        string s;
         if (alarms.leakage_currently) {
             s.append("leakage,");
         }
@@ -165,9 +174,9 @@ namespace
         return "no_alarm";
     }
 
-    std::string Driver::previousAlarmsText(IzarAlarms &alarms)
+    string Driver::previousAlarmsText(IzarAlarms &alarms)
     {
-        std::string s;
+        string s;
         if (alarms.leakage_previously) {
             s.append("leakage,");
         }
@@ -186,11 +195,11 @@ namespace
 
     void Driver::processContent(Telegram *t)
     {
-        std::vector<uchar> frame;
+        vector<uchar> frame;
         t->extractFrame(&frame);
-        std::vector<uchar> origin = t->original.empty() ? frame : t->original;
+        vector<uchar> origin = t->original.empty() ? frame : t->original;
 
-        std::vector<uchar> decoded_content;
+        vector<uchar> decoded_content;
         for (auto& key : keys) {
             decoded_content = decodePrios(origin, frame, key);
             if (!decoded_content.empty())
@@ -210,7 +219,7 @@ namespace
 
         if (detectDiehlFrameInterpretation(frame) == DiehlFrameInterpretation::SAP_PRIOS)
         {
-            std::string digits = std::to_string((origin[7] & 0x03) << 24 | origin[6] << 16 | origin[5] << 8 | origin[4]);
+            string digits = to_string((origin[7] & 0x03) << 24 | origin[6] << 16 | origin[5] << 8 | origin[4]);
             digits = tostrprintf("%08d", atoi(digits.c_str())); // Make sure we are on 8 digits for 200x years
             // get the manufacture year
             uint8_t yy = atoi(digits.substr(0, 2).c_str());
@@ -226,7 +235,7 @@ namespace
             uchar meter_type = '@' + ((origin[8] & 0x7C) >> 2);
             uchar diameter = '@' + (((origin[8] & 0x03) << 3) | (origin[7] >> 5));
             // build the prefix
-            std::string prefix = tostrprintf("%c%02d%c%c", supplier_code, yy, meter_type, diameter);
+            string prefix = tostrprintf("%c%02d%c%c", supplier_code, yy, meter_type, diameter);
             setStringValue("prefix", prefix, NULL);
         }
 
@@ -244,7 +253,7 @@ namespace
             double last_month_total_water_consumption_l_ = uint32FromBytes(decoded_content, 5, true);
             setNumericValue("last_month_total", Unit::L, last_month_total_water_consumption_l_);
         }
-        
+
         // get the date when the second measurement was taken
         if (decoded_content.size() > 10) {
             uint16_t h0_year = ((decoded_content[10] & 0xF0) >> 1) + ((decoded_content[9] & 0xE0) >> 5);
@@ -279,7 +288,7 @@ namespace
         setStringValue("previous_alarms", previousAlarmsText(alarms));
     }
 
-    std::vector<uchar> Driver::decodePrios(const std::vector<uchar> &origin, const std::vector<uchar> &frame, uint32_t key)
+    vector<uchar> Driver::decodePrios(const vector<uchar> &origin, const vector<uchar> &frame, uint32_t key)
     {
         return decodeDiehlLfsr(origin, frame, key, DiehlLfsrCheckMethod::HEADER_1_BYTE, 0x4B);
     }
@@ -287,35 +296,34 @@ namespace
 
 // Test: IzarWater izar 21242472 NOKEY
 // telegram=|1944304C72242421D401A2_013D4013DD8B46A4999C1293E582CC|
-// {"_":"telegram","media":"water","meter":"izar","name":"IzarWater","id":"21242472","prefix":"C19UA","serial_number":"145842","total_m3":3.488,"last_month_total_m3":3.486,"last_month_measure_date":"2019-09-30","remaining_battery_life_y":14.5,"current_alarms":"meter_blocked,underflow","previous_alarms":"no_alarm","transmit_period_s":8,"manufacture_year":"2019","timestamp":"1111-11-11T11:11:11Z"}
+// {"_":"telegram","media":"water","driver":"izar","driver_deprecated_by":"izarv2, upgrade before 2026-12-01","name":"IzarWater","id":"21242472","prefix":"C19UA","serial_number":"145842","total_m3":3.488,"last_month_total_m3":3.486,"last_month_measure_date":"2019-09-30","remaining_battery_life_y":14.5,"current_alarms":"meter_blocked,underflow","previous_alarms":"no_alarm","transmit_period_s":8,"manufacture_year":"2019","timestamp":"1111-11-11T11:11:11Z"}
 // |IzarWater;21242472;C19UA;145842;3.488;3.486;2019-09-30;14.5;meter_blocked,underflow;no_alarm;8;2019;1111-11-11 11:11.11
 
 // Test: IzarWater2 izar 66236629 NOKEY
 // telegram=|2944A511780729662366A20118001378D3B3DB8CEDD77731F25832AAF3DA8CADF9774EA673172E8C61F2|
-// {"_":"telegram","media":"water","meter":"izar","name":"IzarWater2","id":"66236629","total_m3":16.76,"last_month_total_m3":11.84,"last_month_measure_date":"2019-11-30","remaining_battery_life_y":12,"current_alarms":"no_alarm","previous_alarms":"no_alarm","transmit_period_s":8,"timestamp":"1111-11-11T11:11:11Z"}
+// {"_":"telegram","media":"water","driver":"izar","driver_deprecated_by":"izarv2, upgrade before 2026-12-01","name":"IzarWater2","id":"66236629","total_m3":16.76,"last_month_total_m3":11.84,"last_month_measure_date":"2019-11-30","remaining_battery_life_y":12,"current_alarms":"no_alarm","previous_alarms":"no_alarm","transmit_period_s":8,"timestamp":"1111-11-11T11:11:11Z"}
 // |IzarWater2;66236629;null;null;16.76;11.84;2019-11-30;12;no_alarm;no_alarm;8;null;1111-11-11 11:11.11
 
 // Test: IzarWater3 izar 20481979 NOKEY
 // telegram=|1944A511780779194820A1_21170013355F8EDB2D03C6912B1E37
-// {"_":"telegram","media":"water","meter":"izar","name":"IzarWater3","id":"20481979","total_m3":4.366,"last_month_total_m3":0,"last_month_measure_date":"2020-12-31","remaining_battery_life_y":11.5,"current_alarms":"no_alarm","previous_alarms":"no_alarm","transmit_period_s":8,"timestamp":"1111-11-11T11:11:11Z"}
+// {"_":"telegram","media":"water","driver":"izar","driver_deprecated_by":"izarv2, upgrade before 2026-12-01","name":"IzarWater3","id":"20481979","total_m3":4.366,"last_month_total_m3":0,"last_month_measure_date":"2020-12-31","remaining_battery_life_y":11.5,"current_alarms":"no_alarm","previous_alarms":"no_alarm","transmit_period_s":8,"timestamp":"1111-11-11T11:11:11Z"}
 // |IzarWater3;20481979;null;null;4.366;0;2020-12-31;11.5;no_alarm;no_alarm;8;null;1111-11-11 11:11.11
 
 // Test: IzarWater4 izar 2124589c NOKEY
 // Comment: With mfct specific tpl ci field a3.
 // telegram=|1944304c9c5824210c04a363140013716577ec59e8663ab0d31c|
-// {"_":"telegram","media":"water","meter":"izar","name":"IzarWater4","id":"2124589c","prefix":"H19CA","serial_number":"159196","total_m3":38.944,"last_month_total_m3":38.691,"last_month_measure_date":"2021-02-01","remaining_battery_life_y":10,"current_alarms":"no_alarm","previous_alarms":"no_alarm","transmit_period_s":32,"manufacture_year":"2019","timestamp":"1111-11-11T11:11:11Z"}
+// {"_":"telegram","media":"water","driver":"izar","driver_deprecated_by":"izarv2, upgrade before 2026-12-01","name":"IzarWater4","id":"2124589c","prefix":"H19CA","serial_number":"159196","total_m3":38.944,"last_month_total_m3":38.691,"last_month_measure_date":"2021-02-01","remaining_battery_life_y":10,"current_alarms":"no_alarm","previous_alarms":"no_alarm","transmit_period_s":32,"manufacture_year":"2019","timestamp":"1111-11-11T11:11:11Z"}
 // |IzarWater4;2124589c;H19CA;159196;38.944;38.691;2021-02-01;10;no_alarm;no_alarm;32;2019;1111-11-11 11:11.11
 
 // Test: IzarWater5 izar 20e4ffde NOKEY
 // Comment: Ensure non-regression on manufacture year parsing
 // telegram=|1944304CDEFFE420CC01A2_63120013258F907B0AFF12529AC33B|
-// {"_":"telegram","media":"water","meter":"izar","name":"IzarWater5","id":"20e4ffde","prefix":"C15SA","serial_number":"007710","total_m3":159.832,"last_month_total_m3":157.76,"last_month_measure_date":"2021-02-01","remaining_battery_life_y":9,"current_alarms":"no_alarm","previous_alarms":"no_alarm","transmit_period_s":32,"manufacture_year":"2015","timestamp":"1111-11-11T11:11:11Z"}
+// {"_":"telegram","media":"water","driver":"izar","driver_deprecated_by":"izarv2, upgrade before 2026-12-01","name":"IzarWater5","id":"20e4ffde","prefix":"C15SA","serial_number":"007710","total_m3":159.832,"last_month_total_m3":157.76,"last_month_measure_date":"2021-02-01","remaining_battery_life_y":9,"current_alarms":"no_alarm","previous_alarms":"no_alarm","transmit_period_s":32,"manufacture_year":"2015","timestamp":"1111-11-11T11:11:11Z"}
 // |IzarWater5;20e4ffde;C15SA;007710;159.832;157.76;2021-02-01;9;no_alarm;no_alarm;32;2015;1111-11-11 11:11.11
 
 // Test: IzarWater6 izar 48500375 NOKEY
 // telegram=|19442423860775035048A251520015BEB6B2E1ED623A18FC74A5|
-// {"_":"telegram","media":"water","meter":"izar","name":"IzarWater6","id":"48500375","total_m3":521.602,"last_month_total_m3":519.147,"last_month_measure_date":"2021-11-15","remaining_battery_life_y":9,"current_alarms":"no_alarm","previous_alarms":"leakage","transmit_period_s":8,"timestamp":"1111-11-11T11:11:11Z"}
+// {"_":"telegram","media":"water","driver":"izar","driver_deprecated_by":"izarv2, upgrade before 2026-12-01","name":"IzarWater6","id":"48500375","total_m3":521.602,"last_month_total_m3":519.147,"last_month_measure_date":"2021-11-15","remaining_battery_life_y":9,"current_alarms":"no_alarm","previous_alarms":"leakage","transmit_period_s":8,"timestamp":"1111-11-11T11:11:11Z"}
 // |IzarWater6;48500375;null;null;521.602;519.147;2021-11-15;9;no_alarm;leakage;8;null;1111-11-11 11:11.11
-
 
 KEEP_DRIVER(izar);

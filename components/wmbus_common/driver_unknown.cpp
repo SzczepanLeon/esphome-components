@@ -17,29 +17,30 @@
 
 #include"meters_common_implementation.h"
 
-struct MeterUnknown : public virtual MeterCommonImplementation
+using namespace std;
+
+struct MeterUnknown : public MeterCommonImplementation
 {
     MeterUnknown(MeterInfo &mi, DriverInfo &di);
 };
 
-static bool ok = registerDriver([](DriverInfo&di)
+static bool ok = staticRegisterDriver([](DriverInfo&di)
 {
     di.setName("unknown");
     di.setDefaultFields("name,id,timestamp");
     di.setMeterType(MeterType::UnknownMeter);
-    di.setConstructor([](MeterInfo& mi, DriverInfo& di){ return std::shared_ptr<Meter>(new MeterUnknown(mi, di)); });
+    di.setConstructor([](MeterInfo& mi, DriverInfo& di){ return shared_ptr<Meter>(new MeterUnknown(mi, di)); });
 });
 
 MeterUnknown::MeterUnknown(MeterInfo &mi, DriverInfo &di) : MeterCommonImplementation(mi, di)
 {
 }
 
-std::shared_ptr<Meter> createUnknown(MeterInfo &mi)
+shared_ptr<Meter> createUnknown(MeterInfo &mi)
 {
     DriverInfo di;
     di.setName("unknown");
-    return std::shared_ptr<Meter>(new MeterUnknown(mi, di));
+    return shared_ptr<Meter>(new MeterUnknown(mi, di));
 }
-
 
 KEEP_DRIVER(unknown);

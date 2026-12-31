@@ -258,29 +258,18 @@ wmbus_radio:
 
 Tested on M5Stack Stamp C6LoRa (ESP32-C6). 
 
-In order to pull latest wmbusmeters code run:
-```bash
-git subtree pull --prefix components/wmbus_common https://github.com/wmbusmeters/wmbusmeters.git <REF> --squash
-```
+## Upstream wmbusmeters sync
+
+`components/wmbus_common` is synced from [wmbusmeters](https://github.com/wmbusmeters/wmbusmeters) (currently `3.1.1-8ea41f1`), including the slimmed `libxmq` / `driver_dynamic` runtime (`xmq.c`/`xmq.h`, `driver_dynamic.cpp`) and all 144 builtin XMQ drivers (`generated_database.cpp`) plus the 6 remaining C++ drivers. During ESPHome builds, `components/wmbus_common/__init__.py` excludes `generated_database.cpp` and embeds only the drivers configured in your YAML to keep flash usage small.
 
 ## Driver tests
 
-The drivers in `components/wmbus_common` carry the test telegrams from
-wmbusmeters as `// Test:` comment blocks. They can be run on a PC (Linux or
-macOS, no ESP32 needed): the library is built for the host with a tiny stub of
-`esphome/core/log.h`, and each telegram is decoded and compared with the
-expected JSON and default fields.
+Driver test telegrams live in `tests/driver_tests.json` (extracted from upstream `drivers/src/*.xmq`) and as `// Test:` comment blocks in the remaining C++ drivers in `components/wmbus_common`. They can be run on a PC (Linux or macOS, no ESP32 needed): the library is built for the host with a tiny stub of `esphome/core/log.h`, and each telegram is decoded and compared with the expected JSON and default fields.
 
 ```
 make -C tests/host test                 # all drivers
 make -C tests/host test ARGS=hydrus     # one driver
 ```
 
-CI runs the same on every change to `components/wmbus_common`. Failures in the
-drivers listed in `tests/checked_drivers.txt` fail the build; other drivers'
-failures are only reported (their test data is from a newer wmbusmeters core).
-`make test` runs everything twice: once as a normal program, and once with a
-stand-in for ESPHome's own `localtime_r()` (ESPHome 2026.x replaces it, while
-`mktime()` stays in UTC), so date handling is checked as it runs on the device.
-Set `WMBUS_TEST_VERBOSE=1` to see the library's log output. On macOS, if the
-compiler cannot find system headers, run `export SDKROOT=$(xcrun --show-sdk-path)`.
+CI runs the same on every change to `components/wmbus_common` or `components/wmbus_meter` under both `UTC` and `Europe/Berlin`. `make test` runs everything across the normal decoder, shared address-header path, no-explanations low-memory mode, and a stand-in for ESPHome's `localtime_r()` override (ESPHome 2026.x replaces it, while `mktime()` stays in UTC), so date handling is checked as it runs on the device.
+Set `WMBUS_TEST_VERBOSE=1` to see the library's log output. On macOS, if the compiler cannot find system headers, run `export SDKROOT=$(xcrun --show-sdk-path)`.

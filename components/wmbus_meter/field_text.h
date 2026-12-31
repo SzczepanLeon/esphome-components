@@ -20,6 +20,8 @@ inline bool field_as_text(::Meter *meter, const std::string &field_name, std::st
     return false;
 
   FieldInfo *text = meter->findFieldInfo(field_name, Quantity::Text);
+  if (text == nullptr)
+    text = meter->findFieldInfo(field_name, Quantity::Flags);
   if (text != nullptr) {
     *out = meter->getStringValue(text);
     return true;

@@ -15,7 +15,7 @@ struct TestPacket : esphome::wmbus_radio::Packet {
   explicit TestPacket(const std::vector<uchar> &data) { data_ = data; }
 };
 
-extern std::map<uint16_t, std::string> hash_to_format_;
+extern std::unordered_map<uint16_t, std::vector<uchar>> hash_to_format_;
 
 static void check(const char *driver, const char *id, const char *hex,
                   bool expected_match) {
@@ -41,7 +41,7 @@ static void check(const char *driver, const char *id, const char *hex,
   auto normal = createMeter(&info);
   auto shared = createMeter(&info);
   assert(normal && shared);
-  AboutTelegram about("test", -60, FrameType::WMBUS, 1700000000);
+  AboutTelegram about("test", -60, LinkMode::UNKNOWN, FrameType::WMBUS, 1700000000);
   std::vector<Address> normal_addresses, shared_addresses;
   bool normal_match = false, shared_match = false;
   Telegram normal_result, shared_result(false);
@@ -133,7 +133,7 @@ int main() {
   auto other = createMeter(&other_info);
   auto matching = createMeter(&matching_info);
   assert(other && matching);
-  AboutTelegram about("test", -60, FrameType::WMBUS, 1700000000);
+  AboutTelegram about("test", -60, LinkMode::UNKNOWN, FrameType::WMBUS, 1700000000);
   std::vector<Address> addresses;
   bool id_match = false;
   Telegram result;

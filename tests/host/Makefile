@@ -2,19 +2,26 @@
 # with a small decoder, so the "// Test:" blocks of the drivers can be run on
 # a PC and in CI:  make -C tests/host test
 CXX      ?= g++
+CC       ?= gcc
 SRC_DIR  := ../../components/wmbus_common
 BUILD    := build
 CXXFLAGS ?= -O1 -g
+CFLAGS   ?= -O1 -g
 CXXFLAGS += -std=gnu++17 -Wno-deprecated-declarations -I stubs -I $(BUILD)/inc -I $(SRC_DIR) -include stubs/host_compat.h
+CFLAGS   += -I $(SRC_DIR)
 
-SOURCES  := $(wildcard $(SRC_DIR)/*.cpp)
-OBJECTS  := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD)/%.o,$(SOURCES))
+SOURCES   := $(wildcard $(SRC_DIR)/*.cpp)
+C_SOURCES := $(wildcard $(SRC_DIR)/*.c)
+OBJECTS   := $(patsubst $(SRC_DIR)/%.cpp,$(BUILD)/%.o,$(SOURCES)) $(patsubst $(SRC_DIR)/%.c,$(BUILD)/%.o,$(C_SOURCES))
 
 .PHONY: all test clean
 all: $(BUILD)/decode $(BUILD)/decode_esphome_tz $(BUILD)/routing
 
 $(BUILD)/%.o: $(SRC_DIR)/%.cpp $(wildcard $(SRC_DIR)/*.h) | $(BUILD)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(BUILD)/%.o: $(SRC_DIR)/%.c $(SRC_DIR)/xmq.h | $(BUILD)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 # The component headers include each other as esphome/components/<name>/...
 $(BUILD)/inc/esphome/components: | $(BUILD)
@@ -52,6 +59,7 @@ $(BUILD):
 	mkdir -p $@
 
 test: $(BUILD)/decode $(BUILD)/decode_esphome_tz $(BUILD)/routing
+	python3 ../test_codegen.py
 	$(BUILD)/routing
 	python3 ../run_driver_tests.py --decoder $(BUILD)/decode $(ARGS)
 	WMBUS_TEST_SHARED_HEADER=1 python3 ../run_driver_tests.py --decoder $(BUILD)/decode $(ARGS)

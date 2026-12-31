@@ -18,23 +18,32 @@
 #ifndef WMBUS_UTILS_H
 #define WMBUS_UTILS_H
 
-#include "util.h"
-#include "wmbus.h"
+#include "always.h"
 
-bool decrypt_ELL_AES_CTR(Telegram *t, std::vector<uchar> &frame,
-                         std::vector<uchar>::iterator &pos,
-                         std::vector<uchar> &aeskey);
-bool decrypt_TPL_AES_CBC_IV(Telegram *t, std::vector<uchar> &frame,
-                            std::vector<uchar>::iterator &pos,
-                            std::vector<uchar> &aeskey,
+struct Telegram;
+
+bool decrypt_ELL_AES_CTR(Telegram *t,std::vector<uchar> &frame,std::vector<uchar>::iterator &pos,std::vector<uchar> &aeskey);
+bool decrypt_TPL_AES_CBC_IV(Telegram *t,std::vector<uchar> &frame,std::vector<uchar>::iterator &pos,std::vector<uchar> &aeskey,
                             int *num_encrypted_bytes,
                             int *num_not_encrypted_at_end);
-bool decrypt_TPL_AES_CBC_NO_IV(Telegram *t, std::vector<uchar> &frame,
-                               std::vector<uchar>::iterator &pos,
-                               std::vector<uchar> &aeskey,
+// Decrypt only the first block into block (16 bytes), the frame is not changed.
+bool decrypt_first_block_TPL_AES_CBC_IV(Telegram *t,std::vector<uchar> &frame,std::vector<uchar>::iterator &pos,std::vector<uchar> &aeskey,
+                                        uchar *block);
+bool decrypt_TPL_AES_CBC_NO_IV(Telegram *t,std::vector<uchar> &frame,std::vector<uchar>::iterator &pos,std::vector<uchar> &aeskey,
                                int *num_encrypted_bytes,
                                int *num_not_encrypted_at_end);
+bool decrypt_TPL_AES_CCM(Telegram *t,std::vector<uchar> &frame,std::vector<uchar>::iterator &pos,std::vector<uchar> &aeskey,
+                         int *num_encrypted_bytes,
+                         int *num_not_encrypted_at_end);
+// Compute the aes-ccm authentication tag (RFC 3610, L=2) for security mode 10.
+std::vector<uchar> compute_TPL_AES_CCM_tag(std::vector<uchar> &aeskey, uchar *nonce,
+                                           std::vector<uchar> &aad,
+                                           std::vector<uchar> &pt, size_t tag_size);
 
-std::string frameTypeKamstrupC1(int ft);
+// iv8 must be 8 bytes. Pass all-zeros for mode 2 (DES_NO_IV_DEPRECATED).
+bool decrypt_TPL_DES_CBC(Telegram *t,std::vector<uchar> &frame,std::vector<uchar>::iterator &pos,
+                         std::vector<uchar> &deskey, const uchar *iv8,
+                         int *num_encrypted_bytes,
+                         int *num_not_encrypted_at_end);
 
 #endif

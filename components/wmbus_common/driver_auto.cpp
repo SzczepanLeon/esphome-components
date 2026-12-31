@@ -17,29 +17,30 @@
 
 #include"meters_common_implementation.h"
 
-struct MeterAuto : public virtual MeterCommonImplementation
+using namespace std;
+
+struct MeterAuto : public MeterCommonImplementation
 {
     MeterAuto(MeterInfo &mi, DriverInfo &di);
 };
 
-bool ok = registerDriver([](DriverInfo&di)
+bool ok = staticRegisterDriver([](DriverInfo&di)
 {
     di.setName("auto");
     di.setDefaultFields("name,id,timestamp");
     di.setMeterType(MeterType::AutoMeter);
-    di.setConstructor([](MeterInfo& mi, DriverInfo& di){ return std::shared_ptr<Meter>(new MeterAuto(mi, di)); });
+    di.setConstructor([](MeterInfo& mi, DriverInfo& di){ return shared_ptr<Meter>(new MeterAuto(mi, di)); });
 });
 
 MeterAuto::MeterAuto(MeterInfo &mi, DriverInfo &di) : MeterCommonImplementation(mi, di)
 {
 }
 
-std::shared_ptr<Meter> createAuto(MeterInfo &mi)
+shared_ptr<Meter> createAuto(MeterInfo &mi)
 {
     DriverInfo di;
     di.setName("auto");
-    return std::shared_ptr<Meter>(new MeterAuto(mi, di));
+    return shared_ptr<Meter>(new MeterAuto(mi, di));
 }
-
 
 KEEP_DRIVER(auto);
