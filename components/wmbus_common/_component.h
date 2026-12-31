@@ -1,6 +1,10 @@
+#pragma once
+
 #include "esphome/core/component.h"
 #include "esphome/core/log.h"
 
+#include "drivers.h"
+#include "manufacturers.h"
 #include "_version.h"
 
 namespace esphome {

@@ -95,8 +95,8 @@ void Meter::handle_frame(wmbus_radio::Frame *frame) {
     return;
   }
 
-  auto about =
-      AboutTelegram(App.get_friendly_name(), frame->rssi(), FrameType::WMBUS);
+  auto about = AboutTelegram(App.get_friendly_name(), frame->rssi(),
+                             frame->link_mode(), FrameType::WMBUS);
 
   Telegram *header = frame->address_header();
   if (header == nullptr)
