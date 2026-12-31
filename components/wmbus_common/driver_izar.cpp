@@ -228,7 +228,7 @@ namespace
 
             // get the serial number
             uint32_t serial_number = atoi(digits.substr(2, digits.size()).c_str());
-            setStringValue("serial_number", tostrprintf("%06d", serial_number), NULL);
+            setStringValue("serial_number", tostrprintf("%06lu", (unsigned long)serial_number), NULL);
 
             // get letters
             uchar supplier_code = '@' + (((origin[9] & 0x0F) << 1) | (origin[8] >> 7));
