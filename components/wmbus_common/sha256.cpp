@@ -26,7 +26,9 @@
 
 #define ror(value, bits) (((value) >> (bits)) | ((value) << (32 - (bits))))
 
+#ifndef MIN
 #define MIN(x, y) ( ((x)<(y))?(x):(y) )
+#endif
 
 #define STORE32H(x, y)                                                                     \
      { (y)[0] = (uint8_t)(((x)>>24)&255); (y)[1] = (uint8_t)(((x)>>16)&255);   \
