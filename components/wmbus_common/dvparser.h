@@ -583,7 +583,7 @@ bool parseDV(Telegram *t,
 bool parseWithIXML(Telegram *t,
                    int offset, // Where the hex starts in the telegram.
                    std::string hex,
-                   XMQDoc *ixml_grammar,
+                   const std::string &ixml_source,
                    std::unordered_map<std::string,std::pair<int,DVEntry>> *dv_entries);
 
 // Instead of using a hardcoded difvif as key in the extractDV... below,

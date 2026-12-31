@@ -103,16 +103,15 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
     XMQDoc *doc = NULL;
     XMQStatus rc = xmqNewDoc(&doc);
     assert(rc == XMQ_OK);
+    unique_ptr<XMQDoc, void(*)(XMQDoc*)> doc_owner(doc, xmqFreeDoc);
 
     bool ok = xmqParseBuffer(doc, content, content+strlen(content), NULL, 0) == XMQ_OK;
-    di->setDynamicSource(content);
 
     if (!ok) {
         warning("(driver) error loading wmbusmeters driver file %s\n%s\n%s\n",
                 file.c_str(),
                 xmqDocError(doc),
                 line);
-        xmqFreeDoc(doc);
         return false;
     }
 
@@ -125,7 +124,7 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
     try
     {
         // The query is used for all lookups of the driver. It is freed when leaving the
-        // try block, before the catch below frees the doc.
+        // try block, before doc_owner frees the doc.
         XMQQuery *q = NULL;
         rc = xmqNewQuery(doc, NULL, &q);
         unique_ptr<XMQQuery, void(*)(XMQQuery*)> q_owner(q, xmqFreeQuery);
@@ -186,7 +185,7 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
             verbose("(driver) loading driver %s from file %s\n", name.c_str(), file.c_str());
         }
 
-        di->setDynamic(file, doc);
+        di->setDynamic(file, content);
 
         SelectionOwner sel(NULL, xmqFreeSelection);
         XMQSelection *s = NULL;
@@ -245,9 +244,6 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
     }
     catch (...)
     {
-        // Once setDynamic has been called the doc is owned (and freed) by di.
-        if (di->getDynamicDriver() == doc) di->setDynamic(file, NULL);
-        else xmqFreeDoc(doc);
         return false;
     }
 }
@@ -255,16 +251,30 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
 DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
     MeterCommonImplementation(mi, di), file_name_(di.getDynamicFileName())
 {
+    const char *content = di.getDynamicContent();
+    if (!content) return;
+
     XMQDoc *doc = NULL;
+    XMQStatus rc = xmqNewDoc(&doc);
+    assert(rc == XMQ_OK);
+    unique_ptr<XMQDoc, void(*)(XMQDoc*)> doc_owner(doc, xmqFreeDoc);
+
+    if (xmqParseBuffer(doc, content, content + strlen(content), NULL, 0) != XMQ_OK)
+    {
+        warning("(driver) error reparsing wmbusmeters driver %s\n%s\n%s\n",
+                file_name_.c_str(),
+                xmqDocError(doc),
+                line);
+        return;
+    }
+    xmqSetDocSourceName(doc, file_name_.c_str());
+
     try
     {
-        doc = di.getDynamicDriver();
-        assert(doc);
-
         // The query is used for all lookups of the fields. It is freed when leaving the
         // try block, also by an exception.
         XMQQuery *q = NULL;
-        XMQStatus rc = xmqNewQuery(doc, NULL, &q);
+        rc = xmqNewQuery(doc, NULL, &q);
         unique_ptr<XMQQuery, void(*)(XMQQuery*)> q_owner(q, xmqFreeQuery);
         if (rc != XMQ_OK)
         {
@@ -341,8 +351,12 @@ DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
     }
     catch(...)
     {
-        // The doc is owned by the DriverInfo and shared by all meters using this driver.
+        // doc_owner frees the transient XMQDoc.
     }
+
+    // Clear temporary XMQNode pointers into the transient doc before doc_owner frees it.
+    templates_.clear();
+    tmp_template_lookup_ = NULL;
 
     if (driverInfo()->hasError())
     {

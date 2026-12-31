@@ -8910,8 +8910,8 @@ typedef unsigned long int terminal_bitset_t;
 #define END_MARKER_CODE -1
 
 /* The initial length of array(in tokens) in which input tokens are placed.*/
-#ifndef NUM_INITIAL_YAEP_INIT_TOKENS
-#define NUM_INITIAL_YAEP_TOKENS 10000
+#ifndef NUM_INITIAL_YAEP_TOKENS
+#define NUM_INITIAL_YAEP_TOKENS 256
 #endif
 
 
@@ -9093,7 +9093,8 @@ struct YaepSymbolStorage
     /* Find a terminal by its code: code_pages[code >> 8][code & 0xff]. A page is NULL if
        no terminal has its codes. The class terminals and the end marker are not here,
        their codes are not code points. */
-    YaepSymbol **code_pages[NUM_CODE_PAGES];
+    YaepSymbol ***code_pages;
+    int code_pages_len;
     int num_code_pages_used;
 };
 
@@ -24281,12 +24282,11 @@ static bool charset_part_has_code(IXMLCharsetPart *p, int c)
 
 void scan_content_add_terminals(XMQParseState *state, const char *start, const char *stop)
 {
-    // A byte for every possible unicode code point, 0x110000 = 1 MB, set when the code
-    // point has been seen in the content of this or an earlier parse with this grammar.
+    // Fast-path cache for code points < 256 (ASCII/Latin-1, covering all wM-Bus hex inputs);
+    // higher code points fall through to state->ixml_terminals_map which already deduplicates.
     if (state->used_unicodes == NULL)
     {
-        state->used_unicodes = (char*)malloc(0x110000);
-        memset(state->used_unicodes, 0, 0x110000);
+        state->used_unicodes = (char*)calloc(1, 256);
     }
     char *already_used = state->used_unicodes;
 
@@ -24306,9 +24306,9 @@ void scan_content_add_terminals(XMQParseState *state, const char *start, const c
         // the tables beyond the last code point #10ffff.
         if (!ok || uc < 0 || uc > 0x10ffff) continue;
 
-        if (!already_used[uc])
+        if (uc >= 256 || !already_used[uc])
         {
-            already_used[uc] = 1;
+            if (uc < 256) already_used[uc] = 1;
 
             char buf[16];
             snprintf(buf,16, "#%x", uc);
@@ -30891,8 +30891,8 @@ Vector *vector_create()
 {
     Vector *s = (Vector*)malloc(sizeof(Vector));
     memset(s, 0, sizeof(Vector));
-    s->elements_size = 16;
-    s->elements = (void**)calloc(16, sizeof(void*));
+    s->elements_size = 4;
+    s->elements = (void**)calloc(4, sizeof(void*));
     return s;
 }
 
@@ -176635,13 +176635,17 @@ exit:
 
 const char *build_error_message(const char* fmt, ...)
 {
-    char *buf = (char*)malloc(4096);
-    va_list args;
+    va_list args, args_copy;
     va_start(args, fmt);
-    vsnprintf(buf, 4096, fmt, args);
+    va_copy(args_copy, args);
+    int len = vsnprintf(NULL, 0, fmt, args_copy);
+    va_end(args_copy);
+    if (len < 0) len = 0;
+    if (len > 4095) len = 4095;
+    char *buf = (char*)malloc((size_t)len + 1);
+    vsnprintf(buf, (size_t)len + 1, fmt, args);
     va_end(args);
-    buf[4095] = 0;
-    buf = (char*)realloc(buf, strlen(buf)+1);
+    buf[len] = 0;
     return buf;
 }
 
@@ -180307,7 +180311,7 @@ yaep_alloc_seterr (YaepAllocator * allocator, Yaep_alloc_error errfunc,
 /* Initialize work with array of vlos.*/
 static void vlo_array_init(YaepParseState *ps)
 {
-    VLO_CREATE(ps->vlo_array, ps->run.grammar->alloc, 4096);
+    VLO_CREATE(ps->vlo_array, ps->run.grammar->alloc, 512);
     ps->vlo_array_len = 0;
 }
 
@@ -180406,15 +180410,15 @@ void core_symb_to_predcomps_init(YaepParseState *ps)
     OS_CREATE(ps->vect_ids_os, ps->run.grammar->alloc, 0);
 
     vlo_array_init(ps);
-    VLO_CREATE(ps->core_symb_table_vlo, ps->run.grammar->alloc, 4096);
+    VLO_CREATE(ps->core_symb_table_vlo, ps->run.grammar->alloc, 512);
     ps->core_symb_table = (YaepCoreSymbToPredComps***)VLO_BEGIN(ps->core_symb_table_vlo);
-    OS_CREATE(ps->core_symb_tab_rows, ps->run.grammar->alloc, 8192);
+    OS_CREATE(ps->core_symb_tab_rows, ps->run.grammar->alloc, 1024);
 
-    ps->map_transition_to_coresymbvect = create_hash_table(ps->run.grammar->alloc, 3000,
+    ps->map_transition_to_coresymbvect = create_hash_table(ps->run.grammar->alloc, 128,
                                                            prediction_ids_hash,
                                                            prediction_ids_eq);
 
-    ps->map_reduce_to_coresymbvect = create_hash_table(ps->run.grammar->alloc, 3000,
+    ps->map_reduce_to_coresymbvect = create_hash_table(ps->run.grammar->alloc, 128,
                                                        completion_ids_hash,
                                                        completion_ids_eq);
 
@@ -181172,8 +181176,9 @@ YaepSymbolStorage *symbolstorage_create(YaepGrammar *grammar)
     VLO_CREATE(result->symbs_vlo, grammar->alloc, 1024);
     VLO_CREATE(result->terminals_vlo, grammar->alloc, 512);
     VLO_CREATE(result->nonterminals_vlo, grammar->alloc, 512);
-    result->map_repr_to_symb = create_hash_table(grammar->alloc, 300, symb_repr_hash, symb_repr_eq);
-    memset(result->code_pages, 0, sizeof(result->code_pages));
+    result->map_repr_to_symb = create_hash_table(grammar->alloc, 64, symb_repr_hash, symb_repr_eq);
+    result->code_pages = NULL;
+    result->code_pages_len = 0;
     result->num_code_pages_used = 0;
     result->num_nonterminals = 0;
     result->num_terminals = 0;
@@ -181200,7 +181205,9 @@ YaepSymbol *symb_find_by_code(YaepParseState *ps, int code)
     if (code == END_MARKER_CODE) return g->end_marker;
     if (code < 0 || code > MAX_TERMINAL_CODE) return NULL;
 
-    YaepSymbol **page = g->symbs_ptr->code_pages[code >> CODE_PAGE_BITS];
+    int page_idx = code >> CODE_PAGE_BITS;
+    if (page_idx >= g->symbs_ptr->code_pages_len) return NULL;
+    YaepSymbol **page = g->symbs_ptr->code_pages[page_idx];
     return page == NULL ? NULL : page[code & (CODE_PAGE_SIZE - 1)];
 }
 
@@ -181211,7 +181218,18 @@ static void add_to_code_pages(YaepParseState *ps, YaepSymbol *symb)
     if (code < 0 || code > MAX_TERMINAL_CODE) return; // The end marker or a class terminal.
 
     YaepSymbolStorage *symbs = ps->run.grammar->symbs_ptr;
-    YaepSymbol ***page = &symbs->code_pages[code >> CODE_PAGE_BITS];
+    int page_idx = code >> CODE_PAGE_BITS;
+    if (page_idx >= symbs->code_pages_len)
+    {
+        int new_len = page_idx + 1;
+        size_t old_bytes = (size_t)symbs->code_pages_len * sizeof(YaepSymbol**);
+        size_t new_bytes = (size_t)new_len * sizeof(YaepSymbol**);
+        YaepSymbol ***new_pages = (YaepSymbol***)yaep_realloc(ps->run.grammar->alloc, symbs->code_pages, new_bytes);
+        memset((char*)new_pages + old_bytes, 0, new_bytes - old_bytes);
+        symbs->code_pages = new_pages;
+        symbs->code_pages_len = new_len;
+    }
+    YaepSymbol ***page = &symbs->code_pages[page_idx];
     if (*page == NULL)
     {
         size_t size = CODE_PAGE_SIZE * sizeof(YaepSymbol*);
@@ -181225,12 +181243,18 @@ static void add_to_code_pages(YaepParseState *ps, YaepSymbol *symb)
 
 static void free_code_pages(YaepParseState *ps, YaepSymbolStorage *symbs)
 {
-    for (int i = 0; i < NUM_CODE_PAGES && symbs->num_code_pages_used > 0; i++)
+    for (int i = 0; i < symbs->code_pages_len && symbs->num_code_pages_used > 0; i++)
     {
         if (symbs->code_pages[i] == NULL) continue;
         yaep_free(ps->run.grammar->alloc, symbs->code_pages[i]);
         symbs->code_pages[i] = NULL;
         symbs->num_code_pages_used--;
+    }
+    if (symbs->code_pages != NULL)
+    {
+        yaep_free(ps->run.grammar->alloc, symbs->code_pages);
+        symbs->code_pages = NULL;
+        symbs->code_pages_len = 0;
     }
 }
 
@@ -181906,7 +181930,7 @@ static void builder_init(YaepTreeBuilder *tb, YaepParseState *ps, YaepTreeNode *
     tb->ambiguous_p = ambiguous_p;
     tb->dead_end = false;
     tb->term_nodes = NULL;
-    VLO_CREATE(tb->stack, ps->run.grammar->alloc, 10000);
+    VLO_CREATE(tb->stack, ps->run.grammar->alloc, 512);
     if (!ps->run.one_parse_p)
     {
         // The terminal nodes are shared by the parses.
@@ -183537,7 +183561,7 @@ static bool stateset_core_matched_lengths_eq(hash_table_entry_t s1_entry, hash_t
 /* Initiate the set of pairs(sit, dist). */
 static void dotted_rule_matched_length_set_init(YaepParseState *ps)
 {
-    VLO_CREATE(ps->dotted_rule_matched_length_vec_vlo, ps->run.grammar->alloc, 8192);
+    VLO_CREATE(ps->dotted_rule_matched_length_vec_vlo, ps->run.grammar->alloc, 512);
     ps->dotted_rule_matched_length_vec_generation = 0;
 }
 
@@ -183626,15 +183650,15 @@ static void set_init(YaepParseState *ps, int n_input)
     ps->recorded_not_checks = NULL;
     ps->num_recorded_not_checks = ps->recorded_not_checks_size = 0;
 
-    ps->cache_stateset_cores = create_hash_table(ps->run.grammar->alloc, 2000,
+    ps->cache_stateset_cores = create_hash_table(ps->run.grammar->alloc, 128,
                                                  stateset_core_hash,
                                                  stateset_core_eq);
 
-    ps->cache_stateset_matched_lengths = create_hash_table(ps->run.grammar->alloc, n < 20000 ? 20000 : n,
+    ps->cache_stateset_matched_lengths = create_hash_table(ps->run.grammar->alloc, n < 128 ? 128 : n,
                                                            matched_lengths_hash,
                                                            matched_lengths_eq);
 
-    ps->cache_stateset_core_matched_lengths = create_hash_table(ps->run.grammar->alloc, n < 20000 ? 20000 : n,
+    ps->cache_stateset_core_matched_lengths = create_hash_table(ps->run.grammar->alloc, n < 128 ? 128 : n,
                                                                 stateset_core_matched_lengths_hash,
                                                                 stateset_core_matched_lengths_eq);
 

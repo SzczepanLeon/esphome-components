@@ -173,9 +173,8 @@ private:
     bool has_process_content_ = false; // Mark this driver as having mfct specific decoding.
     bool has_extract_as_telegram_ = false; // Mark this driver as extracting wrapped telegrams.
     std::string media_type_; // Override the media string derived from dll_type (for non-standard type bytes).
-    std::shared_ptr<XMQDoc> dynamic_driver_ {}; // Configuration loaded from driver file.
     std::string dynamic_file_name_; // Name of actual loaded driver file.
-    std::string dynamic_source_xmq_ {}; // A copy of the xmq used to create a dynamic driver.
+    const char *dynamic_content_ {}; // Non-owning pointer to builtin XMQ source (lives in flash .rodata).
     std::vector<std::pair<uint16_t,std::vector<uchar>>> compact_frame_formats_;
     std::vector<std::vector<uchar>> default_keys_; // Default keys from driver XMQ; tried in order when no meter key is set.
     bool has_flags_in_driver_ = false;
@@ -212,15 +211,14 @@ public:
     void usesProcessContent() { has_process_content_ = true; }
     void setMediaType(std::string m) { media_type_ = m; }
     const std::string &mediaType() { return media_type_; }
-    void setDynamic(const std::string &file_name, XMQDoc *driver) {
+    void setDynamic(const std::string &file_name, const char *content) {
         dynamic_file_name_ = file_name;
-        dynamic_driver_ = std::shared_ptr<XMQDoc>(driver, [](XMQDoc* d) { if (d) xmqFreeDoc(d); } );
+        dynamic_content_ = content;
     }
-    void setDynamicSource(const std::string &content) { dynamic_source_xmq_ = content; }
 
-    XMQDoc *getDynamicDriver() { return dynamic_driver_.get(); }
+    const char *getDynamicContent() const { return dynamic_content_; }
     const std::string &getDynamicFileName() { return dynamic_file_name_; }
-    const std::string &getDynamicSource() { return dynamic_source_xmq_; }
+    std::string getDynamicSource() const { return dynamic_content_ ? std::string(dynamic_content_) : std::string(); }
 
     std::vector<MVT> &mvts() { return mvts_; }
 
@@ -424,7 +422,7 @@ struct FieldInfo
     std::string deprecatedBy() { return deprecated_by_; }
 
     void useIXML(const std::string& ixml);
-    XMQDoc *ixmlGrammar() { return ixml_grammar_.get(); }
+    const std::string &ixmlSource() const { return ixml_source_; }
 
     void matchEntirePayload(bool b) { match_entire_payload_ = b; }
     bool matchEntirePayload() { return match_entire_payload_; }
@@ -491,8 +489,8 @@ private:
     // If true then this field was fetched from the library.
     bool from_library_ {};
 
-    // If a field has a mfct specific decoder.
-    std::shared_ptr<XMQDoc> ixml_grammar_ {};
+    // If a field has a mfct specific decoder (parsed transiently per telegram to save ESP32 heap).
+    std::string ixml_source_ {};
 
     // For ixml parsing, nab the entire payload, since it does not conform to the difvif structure.
     bool match_entire_payload_ {};

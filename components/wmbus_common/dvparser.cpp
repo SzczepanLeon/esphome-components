@@ -1752,23 +1752,36 @@ void update_offset(XMQQuery *q, XMQNode *node)
 bool parseWithIXML(Telegram *t,
                    int offset,
                    std::string hex,
-                   XMQDoc *ixml_grammar,
+                   const std::string &ixml_source,
                    std::unordered_map<std::string,std::pair<int,DVEntry>> *dv_entries)
 {
+    if (ixml_source.empty()) return false;
+
+    XMQDoc *ixml_grammar = NULL;
+    XMQStatus rc = xmqNewDoc(&ixml_grammar);
+    assert(rc == XMQ_OK);
+    if (xmqParseBufferWithType(ixml_grammar, ixml_source.c_str(), NULL, NULL, XMQ_CONTENT_IXML, 0) != XMQ_OK)
+    {
+        warning("(ixml) failed to parse ixml grammar\n");
+        xmqFreeDoc(ixml_grammar);
+        return false;
+    }
+
     XMQDoc *decode = NULL;
-    XMQStatus rc = xmqNewDoc(&decode);
+    rc = xmqNewDoc(&decode);
     assert(rc == XMQ_OK);
     bool b = xmqParseBufferWithIXML(decode,
                                     hex.c_str(),
                                     NULL,
                                     ixml_grammar,
                                     0) == XMQ_OK;
+    // Free the grammar and its YAEP parser structures immediately after parsing to reduce peak heap.
+    xmqFreeDoc(ixml_grammar);
 
-    // Add off=12 attributes so that we can print
-    // explanations that map to the original telegram.
+    // Add off=12 attributes so that DVEntry offsets are accurate for ordering and explanations.
     xmqAnnotateOffsets(decode, "off", NULL);
 
-    if (isDebugEnabled() || t->beingAnalyzed())
+    if (isDebugEnabled() || (t->beingAnalyzed() && t->collectsExplanations()))
     {
         XMQOutputSettings *os = NULL;
         rc = xmqNewOutputSettings(&os);

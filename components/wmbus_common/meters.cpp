@@ -1763,7 +1763,7 @@ void MeterCommonImplementation::processFieldIXMLs(Telegram *t)
                 t->extractFrame(&frame);
                 string value = bin2hex(frame);
                 debug("(ixml) parsing entire frame %s\n", value.c_str());
-                bool ok = parseWithIXML(t, 0, value, fi.ixmlGrammar(), &t->dv_entries);
+                bool ok = parseWithIXML(t, 0, value, fi.ixmlSource(), &t->dv_entries);
                 if (!ok)
                 {
                     if (fi.printProperties().hasREQUIRED())
@@ -1814,7 +1814,7 @@ void MeterCommonImplementation::processFieldIXMLs(Telegram *t)
                 }
 
                 debug("(ixml) parsing entire payload %s\n", value.c_str());
-                bool ok = parseWithIXML(t, t->header_size, value, fi.ixmlGrammar(), &t->dv_entries);
+                bool ok = parseWithIXML(t, t->header_size, value, fi.ixmlSource(), &t->dv_entries);
                 if (!ok)
                 {
                     vector<uchar> frame;
@@ -1884,7 +1884,7 @@ void MeterCommonImplementation::processFieldIXMLs(Telegram *t)
                     }
                     debug("(ixml) parsing field content at offset %d: %s%s\n", dve->offset, value.c_str(),
                           extra_decode ? " (mfct-aes-decoded)" : "");
-                    bool ok = parseWithIXML(t, dve->offset, value, fi.ixmlGrammar(), &t->dv_entries);
+                    bool ok = parseWithIXML(t, dve->offset, value, fi.ixmlSource(), &t->dv_entries);
                     if (!ok)
                     {
                         if (extra_decode)
@@ -3276,7 +3276,7 @@ bool FieldInfo::hasFormula()
 
 bool FieldInfo::hasIXML()
 {
-    return ixml_grammar_.get() != NULL;
+    return !ixml_source_.empty();
 }
 
 bool FieldInfo::matches(DVEntry *dve)
@@ -3301,16 +3301,7 @@ string FieldInfo::str()
 
 void FieldInfo::useIXML(const string& ixml)
 {
-    XMQDoc *g = NULL;
-    XMQStatus rc = xmqNewDoc(&g);
-    assert(rc == XMQ_OK);
-    bool b = xmqParseBufferWithType(g, ixml.c_str(), NULL, NULL, XMQ_CONTENT_IXML, 0) == XMQ_OK;
-    if (!b) {
-        warning("(field) field %s failed to parse ixml grammar:\n--------------\n %s\n--------------\n", vname().c_str(), ixml.c_str());
-        xmqFreeDoc(g);
-        return;
-    }
-    ixml_grammar_ = shared_ptr<XMQDoc>(g, [](XMQDoc* d) { if (d) xmqFreeDoc(d); } );
+    ixml_source_ = ixml;
 }
 
 DriverName MeterInfo::driverName()
