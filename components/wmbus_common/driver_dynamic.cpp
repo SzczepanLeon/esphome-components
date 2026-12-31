@@ -70,12 +70,15 @@ TestBit checked_test_type(const char *test_s, DriverDynamic *dd);
 void checked_add_vif_combinable(const char *vif_range_s, FieldMatcher *fm, DriverDynamic *dd);
 void checked_add_vif_combinable_raw(const char *vif_combinable_raw_s, FieldMatcher *fm, DriverDynamic *dd);
 
+// Error flag used in place of C++ exceptions so driver_dynamic compiles with -fno-exceptions (ESP-IDF).
+static bool g_driver_error = false;
+
 // A lookup in the driver failed for another reason than a missing key,
 // eg the key is given twice. The query has the error.
 static void throw_driver_lookup_error(XMQQuery *q, const string &file)
 {
     warning("(driver) error in %s, %s", file.c_str(), xmqQueryError(q));
-    throw 1;
+    g_driver_error = true;
 }
 
 // An xpath in the driver code could not be evaluated, or the memory ran out.
@@ -84,7 +87,7 @@ static void throw_driver_select_error(XMQDoc *doc, XMQSelection *sel)
     const char *file = xmqGetDocSourceName(doc);
     const char *msg = xmqSelectionError(sel);
     warning("(driver) error in %s, %s", file ? file : "", msg ? msg : "out of memory");
-    throw 1;
+    g_driver_error = true;
 }
 
 // The selections are freed by a unique_ptr, since the code that handles the nodes can throw.
@@ -121,17 +124,17 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
     // Add the TPL flags and others declared in library.xmq
     di->addDefaultFlags();
 
-    try
+    g_driver_error = false;
     {
         // The query is used for all lookups of the driver. It is freed when leaving the
-        // try block, before doc_owner frees the doc.
+        // block, before doc_owner frees the doc.
         XMQQuery *q = NULL;
         rc = xmqNewQuery(doc, NULL, &q);
         unique_ptr<XMQQuery, void(*)(XMQQuery*)> q_owner(q, xmqFreeQuery);
         if (rc != XMQ_OK)
         {
             warning("(driver) error in %s, cannot create a query, out of memory\n", file.c_str());
-            throw 1;
+            return false;
         }
 
         const char *name_s = NULL;
@@ -232,6 +235,11 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
             check_detection_triplets(di, file);
         }
 
+        if (g_driver_error)
+        {
+            return false;
+        }
+
         if (di->hasError())
         {
             warning("%s\n", di->errorInDriverMsg().c_str());
@@ -241,10 +249,6 @@ bool DriverDynamic::load(DriverInfo *di, const string &file_name, const char *co
         di->setConstructor([](MeterInfo& mi, DriverInfo& di){ return shared_ptr<Meter>(new DriverDynamic(mi, di)); });
 
         return true;
-    }
-    catch (...)
-    {
-        return false;
     }
 }
 
@@ -269,17 +273,16 @@ DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
     }
     xmqSetDocSourceName(doc, file_name_.c_str());
 
-    try
+    g_driver_error = false;
     {
-        // The query is used for all lookups of the fields. It is freed when leaving the
-        // try block, also by an exception.
+        // The query is used for all lookups of the fields. It is freed when leaving the block.
         XMQQuery *q = NULL;
         rc = xmqNewQuery(doc, NULL, &q);
         unique_ptr<XMQQuery, void(*)(XMQQuery*)> q_owner(q, xmqFreeQuery);
         if (rc != XMQ_OK)
         {
             warning("(driver) error in %s, cannot create a query, out of memory\n", file_name_.c_str());
-            throw 1;
+            return;
         }
 
         verbose("(driver) constructing driver %s from already loaded file %s\n",
@@ -312,7 +315,8 @@ DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
                         "Allowed values are diehl_prios, try_qundis_decode and sanxing_6098.\n",
                         file_name_.c_str(),
                         transform_payload_s);
-                throw 1;
+                g_driver_error = true;
+                return;
             }
         }
 
@@ -349,10 +353,7 @@ DriverDynamic::DriverDynamic(MeterInfo &mi, DriverInfo &di) :
             }
         }
     }
-    catch(...)
-    {
-        // doc_owner frees the transient XMQDoc.
-    }
+
 
     // Clear temporary XMQNode pointers into the transient doc before doc_owner frees it.
     templates_.clear();
@@ -630,7 +631,7 @@ void DriverDynamic::add_field(XMQDoc *doc, XMQQuery *q, XMQNode *field, DriverDy
                     "Allowed values are ExtractAsTelegram.\n",
                     dd->fileName().c_str(),
                     action_s);
-            throw 1;
+            { g_driver_error = true; return; }
         }
     }
 
@@ -704,7 +705,7 @@ void DriverDynamic::add_field(XMQDoc *doc, XMQQuery *q, XMQNode *field, DriverDy
     {
         warning("(driver) error in %s, decimals can only be set for a numeric field, not for %s.\n",
                 dd->fileName().c_str(), name.c_str());
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     const char *transform_payload_s = NULL;
@@ -1342,7 +1343,7 @@ string check_driver_name(const char *name, string file)
                 file.c_str(),
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     if (!is_lowercase_alpha_num_underscore(name))
@@ -1355,7 +1356,7 @@ string check_driver_name(const char *name, string file)
                 name,
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return name;
@@ -1374,7 +1375,7 @@ MeterType check_meter_type(const char *meter_type_s, string file)
                 line,
                 availableMeterTypes(),
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     MeterType meter_type = toMeterType(meter_type_s);
@@ -1390,7 +1391,7 @@ MeterType check_meter_type(const char *meter_type_s, string file)
                 line,
                 availableMeterTypes(),
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return meter_type;
@@ -1418,7 +1419,7 @@ string check_default_fields(const char *default_fields, string file)
                 file.c_str(),
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return default_fields;
@@ -1439,7 +1440,7 @@ void check_detection_triplets(DriverInfo *di, string file)
                 file.c_str(),
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 }
 
@@ -1454,7 +1455,7 @@ string check_field_name(const char *name, DriverDynamic *dd)
                 dd->fileName().c_str(),
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     string vname;
@@ -1532,7 +1533,7 @@ long check_long_property(const char *value, const char *property, DriverDynamic 
         warning("(driver) error in %s, bad integer: %s\n",
                 dd->fileName().c_str(),
                 value);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return val;
@@ -1564,7 +1565,7 @@ Quantity check_field_quantity(const char *quantity_s, DriverDynamic *dd)
                 line,
                 availableQuantities(),
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     Quantity quantity = toQuantity(quantity_s);
@@ -1581,7 +1582,7 @@ Quantity check_field_quantity(const char *quantity_s, DriverDynamic *dd)
                 line,
                 availableQuantities(),
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return quantity;
@@ -1613,7 +1614,7 @@ Change check_field_change(Quantity q, const char *change_s, DriverDynamic *dd)
                 dd->fileName().c_str(),
                 change_s,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return change;
@@ -1633,7 +1634,7 @@ ReadableString check_field_readable_string(const char *rs_s, DriverDynamic *dd)
                 "Reversed\n",
                 dd->fileName().c_str(),
                 rs_s);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return rs;
@@ -1664,7 +1665,7 @@ int check_decimals(const char *decimals_s, DriverDynamic *dd)
                 MAX_DECIMALS,
                 DEFAULT_DECIMALS,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
     return d;
 }
@@ -1690,7 +1691,7 @@ VifScaling check_vif_scaling(const char *vif_scaling_s, DriverDynamic *dd)
                 vif_scaling_s,
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return vif_scaling;
@@ -1717,7 +1718,7 @@ DifSignedness check_dif_signedness(const char *dif_signedness_s, DriverDynamic *
                 dif_signedness_s,
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return dif_signedness;
@@ -1736,7 +1737,7 @@ PrintProperties check_print_properties(const char *print_properties_s, DriverDyn
         warning("(driver) error in %s, unknown attributes: %s\n",
                 dd->fileName().c_str(),
                 print_properties_s);
-        throw 1;
+        { g_driver_error = true; return PrintProperties(0); }
     }
 
     return print_properties;
@@ -1765,7 +1766,7 @@ Unit check_display_unit(const char *display_unit_s, DriverDynamic *dd)
                 dd->fileName().c_str(),
                 display_unit_s,
                 availableUnits());
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return u;
@@ -1795,7 +1796,7 @@ double check_force_scale(const char *force_scale, DriverDynamic *dd)
                     "12.5/5.3\n",
                     dd->fileName().c_str(),
                     force_scale);
-            throw 1;
+            { g_driver_error = true; return {}; }
         }
         return d;
     }
@@ -1817,7 +1818,7 @@ double check_force_scale(const char *force_scale, DriverDynamic *dd)
                 "12.5/5.3\n",
                 dd->fileName().c_str(),
                 force_scale);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     double denom = strtod(denominator_start, &end);
@@ -1831,7 +1832,7 @@ double check_force_scale(const char *force_scale, DriverDynamic *dd)
                 "12.5/5.3\n",
                 dd->fileName().c_str(),
                 force_scale);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     double d = num / denom;
@@ -1854,7 +1855,7 @@ Unit check_override_vif_unit(const char *override_vif_unit_s, DriverDynamic *dd)
                 dd->fileName().c_str(),
                 override_vif_unit_s,
                 availableUnits());
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return u;
@@ -1877,7 +1878,7 @@ bool checked_set_difvifkey(const char *difvifkey_s, FieldMatcher *fm, DriverDyna
                 difvifkey_s,
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     fm->set(DifVifKey(difvifkey_s));
@@ -1902,7 +1903,7 @@ void checked_set_measurement_type(const char *measurement_type_s, FieldMatcher *
                 dd->fileName().c_str(),
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     MeasurementType measurement_type = toMeasurementType(measurement_type_s);
@@ -1922,7 +1923,7 @@ void checked_set_measurement_type(const char *measurement_type_s, FieldMatcher *
                 measurement_type_s,
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     fm->set(measurement_type);
@@ -1942,7 +1943,7 @@ void checked_set_vif_range(const char *vif_range_s, FieldMatcher *fm, DriverDyna
                 line,
                 availableVIFRanges().c_str(),
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     VIFRange vif_range = toVIFRange(vif_range_s);
@@ -1959,7 +1960,7 @@ void checked_set_vif_range(const char *vif_range_s, FieldMatcher *fm, DriverDyna
                 line,
                 availableVIFRanges().c_str(),
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     fm->set(vif_range);
@@ -1977,7 +1978,7 @@ void checked_set_indexnr(const char *indexnr_s, FieldMatcher *fm, DriverDynamic 
                 dd->fileName().c_str(),
                 indexnr_s,
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     fm->set(IndexNr(atoi(indexnr_s)));
@@ -2000,7 +2001,7 @@ void checked_set_storagenr_range(const char *storagenr_range_s, FieldMatcher *fm
                 dd->fileName().c_str(),
                 storagenr_range_s,
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     if (fields.size() == 1)
@@ -2031,7 +2032,7 @@ void checked_set_tariffnr_range(const char *tariffnr_range_s, FieldMatcher *fm, 
                 dd->fileName().c_str(),
                 tariffnr_range_s,
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     if (fields.size() == 1)
@@ -2062,7 +2063,7 @@ void checked_set_subunitnr_range(const char *subunitnr_range_s, FieldMatcher *fm
                 dd->fileName().c_str(),
                 subunitnr_range_s,
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     if (fields.size() == 1)
@@ -2095,7 +2096,7 @@ void checked_add_vif_combinable(const char *vif_combinable_s, FieldMatcher *fm, 
                 line,
                 availableVIFCombinables().c_str(),
                 line);
-        throw 1;
+        { g_driver_error = true; return; }
     }
 
     fm->add(vif_combinable);
@@ -2124,7 +2125,7 @@ Translate::MapType checked_map_type(const char *map_type_s, DriverDynamic *dd)
                 dd->fileName().c_str(),
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     Translate::MapType map_type = toMapType(map_type_s);
@@ -2142,7 +2143,7 @@ Translate::MapType checked_map_type(const char *map_type_s, DriverDynamic *dd)
                 map_type_s,
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return map_type;
@@ -2160,7 +2161,7 @@ uint64_t checked_mask_bits(const char *mask_bits_s, DriverDynamic *dd)
                 dd->fileName().c_str(),
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     uint64_t mask = strtoull(mask_bits_s, NULL, 16);
@@ -2180,7 +2181,7 @@ uint64_t checked_value(const char *value_s, DriverDynamic *dd)
                 dd->fileName().c_str(),
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     uint64_t value = strtoull(value_s, NULL, 16);
@@ -2202,7 +2203,7 @@ TestBit checked_test_type(const char *test_s, DriverDynamic *dd)
                 dd->fileName().c_str(),
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     TestBit test_type = toTestBit(test_s);
@@ -2219,7 +2220,7 @@ TestBit checked_test_type(const char *test_s, DriverDynamic *dd)
                 test_s,
                 line,
                 line);
-        throw 1;
+        { g_driver_error = true; return {}; }
     }
 
     return test_type;

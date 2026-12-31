@@ -1144,10 +1144,10 @@ bool Telegram::parseAFL(vector<uchar>::iterator &pos)
             afl_counter_b[1] << 8 |
             afl_counter_b[0];
 
-        addExplanationAndIncrementPos(pos, 4, KindOfData::PROTOCOL, Understanding::FULL, "%02x%02x%02x%02x afl-counter (%u)",
+        addExplanationAndIncrementPos(pos, 4, KindOfData::PROTOCOL, Understanding::FULL, "%02x%02x%02x%02x afl-counter (%lu)",
                                       afl_counter_b[0],afl_counter_b[1],
                                       afl_counter_b[2],afl_counter_b[3],
-                                      afl_counter);
+                                      (unsigned long)afl_counter);
     }
 
     if (has_mac)

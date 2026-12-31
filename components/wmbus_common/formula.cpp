@@ -75,7 +75,7 @@ double NumericFormulaMeterField::calculate(SIUnit to_si_unit)
     Unit field_unit = fi->displayUnit();
     double val = formula()->meter()->getNumericValue(fi, field_unit);
 
-    if (isnan(val)) return val;
+    if (std::isnan(val)) return val;
 
     const SIUnit& field_si_unit = toSIUnit(field_unit);
 
@@ -240,7 +240,7 @@ double NumericFormulaShiftLeft::calculate(SIUnit to_siunit)
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     // A missing value (nan) stays missing, llround of nan is undefined.
-    if (::isnan(l) || ::isnan(r)) return std::numeric_limits<double>::quiet_NaN();
+    if (std::isnan(l) || std::isnan(r)) return std::numeric_limits<double>::quiet_NaN();
     if (r < 0.0 || r > 63.0) return std::numeric_limits<double>::quiet_NaN();
     uint64_t lv = (uint64_t)llround(l);
     uint64_t rv = (uint64_t)llround(r);
@@ -253,7 +253,7 @@ double NumericFormulaShiftRight::calculate(SIUnit to_siunit)
     double l = left_->calculate(cu);
     double r = right_->calculate(cu);
     // A missing value (nan) stays missing, llround of nan is undefined.
-    if (::isnan(l) || ::isnan(r)) return std::numeric_limits<double>::quiet_NaN();
+    if (std::isnan(l) || std::isnan(r)) return std::numeric_limits<double>::quiet_NaN();
     if (r < 0.0 || r > 63.0) return std::numeric_limits<double>::quiet_NaN();
     uint64_t lv = (uint64_t)llround(l);
     uint64_t rv = (uint64_t)llround(r);

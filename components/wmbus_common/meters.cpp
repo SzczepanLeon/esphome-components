@@ -1638,7 +1638,7 @@ bool MeterCommonImplementation::handleTelegram(AboutTelegram &about, vector<ucha
                 uchar diameter = '@' + (((origin[8] & 0x03) << 3) | (origin[7] >> 5));
                 string prefix = tostrprintf("%c%02d%c%c", supplier_code, yy, meter_type, diameter);
                 setStringValue("prefix", prefix, NULL);
-                setStringValue("serial_number", tostrprintf("%06d", serial_number), NULL);
+                setStringValue("serial_number", tostrprintf("%06lu", (unsigned long)serial_number), NULL);
                 setStringValue("manufacture_y", tostrprintf("%d", manufacture_y), NULL);
             }
         }
@@ -2598,19 +2598,19 @@ string FieldInfo::renderJson(Meter *m, DVEntry *dve)
         if (displayUnit() == Unit::DateLT)
         {
             double t = m->getNumericValue(field_name, Unit::DateLT);
-            if (isnan(t)) s += key + "null";
+            if (std::isnan(t)) s += key + "null";
             else s += key+"\""+strdate(t)+"\"";
         }
         else if (displayUnit() == Unit::DateTimeLT)
         {
             double t = m->getNumericValue(field_name, Unit::DateTimeLT);
-            if (isnan(t)) s+= key + "null";
+            if (std::isnan(t)) s+= key + "null";
             else s += key+"\""+strdatetime(t)+"\"";
         }
         else if (displayUnit() == Unit::DateTimeUTC)
         {
             double t = m->getNumericValue(field_name, Unit::DateTimeUTC);
-            if (isnan(t)) s += key + "null";
+            if (std::isnan(t)) s += key + "null";
             else s += key+"\""+strTimestampUTC(t)+"\"";
         }
         else
@@ -2655,19 +2655,19 @@ void FieldInfo::insertNumericValueIntoDoc(string vname, Meter *m, DVEntry *dve, 
         if (displayUnit() == Unit::DateLT)
         {
             double t = m->getNumericValue(field_name, Unit::DateLT);
-            if (isnan(t)) val = "null";
+            if (std::isnan(t)) val = "null";
             else val = strdate(t);
         }
         else if (displayUnit() == Unit::DateTimeLT)
         {
             double t = m->getNumericValue(field_name, Unit::DateTimeLT);
-            if (isnan(t)) val = "null";
+            if (std::isnan(t)) val = "null";
             else val = strdatetime(t);
         }
         else if (displayUnit() == Unit::DateTimeUTC)
         {
             double t = m->getNumericValue(field_name, Unit::DateTimeUTC);
-            if (isnan(t)) val = "null";
+            if (std::isnan(t)) val = "null";
             else val = strTimestampUTC(t);
         }
         else

@@ -699,7 +699,7 @@ const char *find_eol_or_stop(const char *start, const char *stop);
 // Fetch a pointer to a NULL ended array of char pointers to category parts for the given name.
 // For input "Lu" this function returns the array { "Lu", 0 }
 // For input "L" this function returns the array  { "Lu","Ll","Lt","Lm","Lo",0 }
-const char **unicode_lookup_category_parts(const char *name);
+const char *const *unicode_lookup_category_parts(const char *name);
 
 // A range of unicode code points, from and to inclusive.
 typedef struct UnicodeCategoryRange UnicodeCategoryRange;
@@ -711,10 +711,10 @@ struct UnicodeCategoryRange
 
 // Return the sorted, non overlapping, ranges of the unicode code points of a category.
 // Ie. Ll=Letters lowercase, Lu=Letters uppercase etc.
-bool unicode_get_category_part(const char *part, UnicodeCategoryRange **out_cat, size_t *out_cat_len);
+bool unicode_get_category_part(const char *part, const UnicodeCategoryRange **out_cat, size_t *out_cat_len);
 
 // True if the code point is in one of the ranges, a binary search.
-bool category_has_code(int code, UnicodeCategoryRange *cat, size_t cat_len);
+bool category_has_code(int code, const UnicodeCategoryRange *cat, size_t cat_len);
 
 bool ends_with(const char *start, const char *stop, const char *pattern);
 
@@ -21935,7 +21935,7 @@ static bool is_ixml_name_follower_codepoint(int cp)
     const char *cats[] = {"L", "Lu", "Ll", "Lt", "Lm", "Lo", "Nd", "Mn"};
     for (size_t n = 0; n < sizeof(cats)/sizeof(cats[0]); ++n)
     {
-        UnicodeCategoryRange *cat = NULL;
+        const UnicodeCategoryRange *cat = NULL;
         size_t cat_len = 0;
         if (unicode_get_category_part(cats[n], &cat, &cat_len) &&
             category_has_code(cp, cat, cat_len))
@@ -21991,7 +21991,7 @@ static bool is_ixml_name_start_codepoint(int cp)
     const char *cats[] = {"L", "Lu", "Ll", "Lt", "Lm", "Lo"};
     for (size_t n = 0; n < sizeof(cats)/sizeof(cats[0]); ++n)
     {
-        UnicodeCategoryRange *cat = NULL;
+        const UnicodeCategoryRange *cat = NULL;
         size_t cat_len = 0;
         if (unicode_get_category_part(cats[n], &cat, &cat_len) &&
             category_has_code(cp, cat, cat_len))
@@ -22368,7 +22368,7 @@ IXMLNonTerminal *parse_ixml_charset(XMQParseState *state, int *out_tmark)
             if (n > 1) category[1] = *(state->i+1);
             category[2] = 0;
             EAT(unicode_category, n);
-            const char **check = unicode_lookup_category_parts(category);
+            const char *const *check = unicode_lookup_category_parts(category);
             if (!check)
             {
                 state->error_nr = XMQ_ERROR_IXML_SYNTAX_ERROR;
@@ -24265,10 +24265,10 @@ static bool charset_part_has_code(IXMLCharsetPart *p, int c)
 {
     if (!p->category[0]) return c >= p->from && c <= p->to;
 
-    const char **cat_part = unicode_lookup_category_parts(p->category);
+    const char *const *cat_part = unicode_lookup_category_parts(p->category);
     for (; *cat_part; ++cat_part)
     {
-        UnicodeCategoryRange *cat = NULL;
+        const UnicodeCategoryRange *cat = NULL;
         size_t cat_len = 0;
         if (!unicode_get_category_part(*cat_part, &cat, &cat_len))
         {
@@ -29822,17 +29822,17 @@ bool find_line_col(const char *start, const char *stop, size_t at, int *out_line
     X(C,Other,"Cc" COMMA "Cf" COMMA "Cs" COMMA "Co" COMMA "Cn",others Cc | Cf | Cs | Co | Cn) \
 
 
-const char *unicode_categories_[] = {
+static const char *const unicode_categories_[] = {
 #define X(cat,name,strings,explanation) #cat,
 UNICODE_CATEGORIES
 };
 #undef X
 
-#define X(cat,name,strings,explanation) const char *unicode_category_##cat[] = { strings, 0 };
+#define X(cat,name,strings,explanation) static const char *const unicode_category_##cat[] = { strings, 0 };
 UNICODE_CATEGORIES
 #undef X
 
-UnicodeCategoryRange unicode_Ll[] = {
+static const UnicodeCategoryRange unicode_Ll[] = {
     {0x0061,0x007a}, {0x00b5,0x00b5}, {0x00df,0x00f6}, {0x00f8,0x00ff}, {0x0101,0x0101}, {0x0103,0x0103}, {0x0105,0x0105}, {0x0107,0x0107},
     {0x0109,0x0109}, {0x010b,0x010b}, {0x010d,0x010d}, {0x010f,0x010f}, {0x0111,0x0111}, {0x0113,0x0113}, {0x0115,0x0115}, {0x0117,0x0117},
     {0x0119,0x0119}, {0x011b,0x011b}, {0x011d,0x011d}, {0x011f,0x011f}, {0x0121,0x0121}, {0x0123,0x0123}, {0x0125,0x0125}, {0x0127,0x0127},
@@ -29920,9 +29920,9 @@ UnicodeCategoryRange unicode_Ll[] = {
     {0x1df75,0x1df75}, {0x1df77,0x1df77}, {0x1df79,0x1df79}, {0x1df7b,0x1df7b}, {0x1df7d,0x1df7d}, {0x1df7f,0x1df7f}, {0x1df90,0x1df96}, {0x1e922,0x1e943}
 };
 
-size_t unicode_len_Ll = sizeof(unicode_Ll)/sizeof(unicode_Ll[0]);
+static const size_t unicode_len_Ll = sizeof(unicode_Ll)/sizeof(unicode_Ll[0]);
 
-UnicodeCategoryRange unicode_Lu[] = {
+static const UnicodeCategoryRange unicode_Lu[] = {
     {0x0041,0x005a}, {0x00c0,0x00d6}, {0x00d8,0x00de}, {0x0100,0x0100}, {0x0102,0x0102}, {0x0104,0x0104}, {0x0106,0x0106}, {0x0108,0x0108},
     {0x010a,0x010a}, {0x010c,0x010c}, {0x010e,0x010e}, {0x0110,0x0110}, {0x0112,0x0112}, {0x0114,0x0114}, {0x0116,0x0116}, {0x0118,0x0118},
     {0x011a,0x011a}, {0x011c,0x011c}, {0x011e,0x011e}, {0x0120,0x0120}, {0x0122,0x0122}, {0x0124,0x0124}, {0x0126,0x0126}, {0x0128,0x0128},
@@ -30010,18 +30010,18 @@ UnicodeCategoryRange unicode_Lu[] = {
     {0x1e900,0x1e921}
 };
 
-size_t unicode_len_Lu = sizeof(unicode_Lu)/sizeof(unicode_Lu[0]);
+static const size_t unicode_len_Lu = sizeof(unicode_Lu)/sizeof(unicode_Lu[0]);
 
-UnicodeCategoryRange unicode_Lt[] = {
+static const UnicodeCategoryRange unicode_Lt[] = {
     {0x01c5,0x01c5}, {0x01c8,0x01c8}, {0x01cb,0x01cb}, {0x01f2,0x01f2}, {0x1f88,0x1f8f}, {0x1f98,0x1f9f}, {0x1fa8,0x1faf}, {0x1fbc,0x1fbc},
     {0x1fcc,0x1fcc}, {0x1ffc,0x1ffc}
 };
-size_t unicode_len_Lt = sizeof(unicode_Lt)/sizeof(unicode_Lt[0]);
+static const size_t unicode_len_Lt = sizeof(unicode_Lt)/sizeof(unicode_Lt[0]);
 
-UnicodeCategoryRange unicode_LC[] = { {-1,-1} };
-size_t unicode_len_LC = sizeof(unicode_LC)/sizeof(unicode_LC[0]);
+static const UnicodeCategoryRange unicode_LC[] = { {-1,-1} };
+static const size_t unicode_len_LC = sizeof(unicode_LC)/sizeof(unicode_LC[0]);
 
-UnicodeCategoryRange unicode_Lm[] = {
+static const UnicodeCategoryRange unicode_Lm[] = {
     {0x02b0,0x02c1}, {0x02c6,0x02d1}, {0x02e0,0x02e4}, {0x02ec,0x02ec}, {0x02ee,0x02ee}, {0x0374,0x0374}, {0x037a,0x037a}, {0x0558,0x0559},
     {0x058b,0x058c}, {0x0640,0x0640}, {0x06e5,0x06e6}, {0x07f4,0x07f5}, {0x07fa,0x07fa}, {0x081a,0x081a}, {0x0824,0x0824}, {0x0828,0x0828},
     {0x08c9,0x08c9}, {0x0971,0x0971}, {0x0e46,0x0e46}, {0x0ec6,0x0ec6}, {0x10fc,0x10fc}, {0x17d7,0x17d7}, {0x1843,0x1843}, {0x1aa7,0x1aa7},
@@ -30035,9 +30035,9 @@ UnicodeCategoryRange unicode_Lm[] = {
     {0x1e94b,0x1e94b}
 };
 
-size_t unicode_len_Lm = sizeof(unicode_Lm)/sizeof(unicode_Lm[0]);
+static const size_t unicode_len_Lm = sizeof(unicode_Lm)/sizeof(unicode_Lm[0]);
 
-UnicodeCategoryRange unicode_Lo[] = {
+static const UnicodeCategoryRange unicode_Lo[] = {
     {0x00aa,0x00aa}, {0x00ba,0x00ba}, {0x01bb,0x01bb}, {0x01c0,0x01c3}, {0x0294,0x0295}, {0x05d0,0x05ea}, {0x05ef,0x05f2}, {0x0620,0x063f},
     {0x0641,0x064a}, {0x066e,0x066f}, {0x0671,0x06d3}, {0x06d5,0x06d5}, {0x06ee,0x06ef}, {0x06fa,0x06fc}, {0x06ff,0x06ff}, {0x0710,0x0710},
     {0x0712,0x072f}, {0x074d,0x07a5}, {0x07b1,0x07b1}, {0x07ca,0x07ea}, {0x0800,0x0815}, {0x0840,0x0858}, {0x0860,0x086a}, {0x0870,0x0887},
@@ -30108,12 +30108,12 @@ UnicodeCategoryRange unicode_Lo[] = {
     {0x2a700,0x2b81e}, {0x2b820,0x2cead}, {0x2ceb0,0x2ebe0}, {0x2ebf0,0x2ee5d}, {0x2f800,0x2fa1d}, {0x30000,0x3134a}, {0x31350,0x33479}, {0x3d000,0x3fc3f}
 };
 
-size_t unicode_len_Lo = sizeof(unicode_Lo)/sizeof(unicode_Lo[0]);
+static const size_t unicode_len_Lo = sizeof(unicode_Lo)/sizeof(unicode_Lo[0]);
 
-UnicodeCategoryRange unicode_L[] = { {-1,-1} };
-size_t unicode_len_L = sizeof(unicode_L)/sizeof(unicode_L[0]);
+static const UnicodeCategoryRange unicode_L[] = { {-1,-1} };
+static const size_t unicode_len_L = sizeof(unicode_L)/sizeof(unicode_L[0]);
 
-UnicodeCategoryRange unicode_Mn[] = {
+static const UnicodeCategoryRange unicode_Mn[] = {
     {0x0300,0x036f}, {0x0483,0x0487}, {0x0591,0x05bd}, {0x05bf,0x05bf}, {0x05c1,0x05c2}, {0x05c4,0x05c5}, {0x05c7,0x05c9}, {0x0610,0x061a},
     {0x064b,0x065f}, {0x0670,0x0670}, {0x06d6,0x06dc}, {0x06df,0x06e4}, {0x06e7,0x06e8}, {0x06ea,0x06ed}, {0x0711,0x0711}, {0x0730,0x074a},
     {0x07a6,0x07b0}, {0x07eb,0x07f3}, {0x07fd,0x07fd}, {0x0816,0x0819}, {0x081b,0x0823}, {0x0825,0x0827}, {0x0829,0x082d}, {0x0859,0x085b},
@@ -30162,9 +30162,9 @@ UnicodeCategoryRange unicode_Mn[] = {
     {0x1e5ee,0x1e5ef}, {0x1e6e3,0x1e6e3}, {0x1e6e6,0x1e6e6}, {0x1e6ee,0x1e6ef}, {0x1e6f5,0x1e6f5}, {0x1e8d0,0x1e8d6}, {0x1e944,0x1e94a}, {0xe0100,0xe01ef}
 };
 
-size_t unicode_len_Mn = sizeof(unicode_Mn)/sizeof(unicode_Mn[0]);
+static const size_t unicode_len_Mn = sizeof(unicode_Mn)/sizeof(unicode_Mn[0]);
 
-UnicodeCategoryRange unicode_Mc[] = {
+static const UnicodeCategoryRange unicode_Mc[] = {
     {0x0903,0x0903}, {0x093b,0x093b}, {0x093e,0x0940}, {0x0949,0x094c}, {0x094e,0x094f}, {0x0982,0x0983}, {0x09be,0x09c0}, {0x09c7,0x09c8},
     {0x09cb,0x09cc}, {0x09d7,0x09d7}, {0x0a03,0x0a03}, {0x0a3e,0x0a40}, {0x0a83,0x0a83}, {0x0abe,0x0ac0}, {0x0ac9,0x0ac9}, {0x0acb,0x0acc},
     {0x0b02,0x0b03}, {0x0b3e,0x0b3e}, {0x0b40,0x0b40}, {0x0b47,0x0b48}, {0x0b4b,0x0b4c}, {0x0b57,0x0b57}, {0x0bbe,0x0bbf}, {0x0bc1,0x0bc2},
@@ -30192,18 +30192,18 @@ UnicodeCategoryRange unicode_Mc[] = {
     {0x1d16d,0x1d172}, {0x1d250,0x1d252}, {0x1d25f,0x1d25f}, {0x1d280,0x1d281}
 };
 
-size_t unicode_len_Mc = sizeof(unicode_Mc)/sizeof(unicode_Mc[0]);
+static const size_t unicode_len_Mc = sizeof(unicode_Mc)/sizeof(unicode_Mc[0]);
 
-UnicodeCategoryRange unicode_Me[] = {
+static const UnicodeCategoryRange unicode_Me[] = {
     {0x0488,0x0489}, {0x1abe,0x1abe}, {0x20dd,0x20e0}, {0x20e2,0x20e4}, {0xa670,0xa672}
 };
 
-size_t unicode_len_Me = sizeof(unicode_Me)/sizeof(unicode_Me[0]);
+static const size_t unicode_len_Me = sizeof(unicode_Me)/sizeof(unicode_Me[0]);
 
-UnicodeCategoryRange unicode_M[] = { {-1,-1} };
-size_t unicode_len_M = sizeof(unicode_M)/sizeof(unicode_M[0]);
+static const UnicodeCategoryRange unicode_M[] = { {-1,-1} };
+static const size_t unicode_len_M = sizeof(unicode_M)/sizeof(unicode_M[0]);
 
-UnicodeCategoryRange unicode_Nd[] = {
+static const UnicodeCategoryRange unicode_Nd[] = {
     {0x0030,0x0039}, {0x0660,0x0669}, {0x06f0,0x06f9}, {0x07c0,0x07c9}, {0x0966,0x096f}, {0x09e6,0x09ef}, {0x0a66,0x0a6f}, {0x0ae6,0x0aef},
     {0x0b66,0x0b6f}, {0x0be6,0x0bef}, {0x0c66,0x0c6f}, {0x0ce6,0x0cef}, {0x0d66,0x0d6f}, {0x0de6,0x0def}, {0x0e50,0x0e59}, {0x0ed0,0x0ed9},
     {0x0f20,0x0f29}, {0x1040,0x1049}, {0x1090,0x1099}, {0x17e0,0x17e9}, {0x1810,0x1819}, {0x1946,0x194f}, {0x19d0,0x19d9}, {0x1a80,0x1a89},
@@ -30215,16 +30215,16 @@ UnicodeCategoryRange unicode_Nd[] = {
     {0x1ccf0,0x1ccf9}, {0x1d7ce,0x1d7ff}, {0x1e140,0x1e149}, {0x1e2f0,0x1e2f9}, {0x1e4f0,0x1e4f9}, {0x1e5f1,0x1e5fa}, {0x1e950,0x1e959}, {0x1fbf0,0x1fbf9}
 };
 
-size_t unicode_len_Nd = sizeof(unicode_Nd)/sizeof(unicode_Nd[0]);
+static const size_t unicode_len_Nd = sizeof(unicode_Nd)/sizeof(unicode_Nd[0]);
 
-UnicodeCategoryRange unicode_Nl[] = {
+static const UnicodeCategoryRange unicode_Nl[] = {
     {0x16ee,0x16f0}, {0x2160,0x2182}, {0x2185,0x2188}, {0x3007,0x3007}, {0x3021,0x3029}, {0x3038,0x303a}, {0xa6e6,0xa6ef}, {0x10140,0x10174},
     {0x10341,0x10341}, {0x1034a,0x1034a}, {0x103d1,0x103d5}, {0x12400,0x1246f}, {0x12475,0x1247f}, {0x12550,0x12686}, {0x16ff4,0x16ff6}
 };
 
-size_t unicode_len_Nl = sizeof(unicode_Nl)/sizeof(unicode_Nl[0]);
+static const size_t unicode_len_Nl = sizeof(unicode_Nl)/sizeof(unicode_Nl[0]);
 
-UnicodeCategoryRange unicode_No[] = {
+static const UnicodeCategoryRange unicode_No[] = {
     {0x00b2,0x00b3}, {0x00b9,0x00b9}, {0x00bc,0x00be}, {0x09f4,0x09f9}, {0x0b72,0x0b77}, {0x0bf0,0x0bf2}, {0x0c78,0x0c7e}, {0x0d58,0x0d5e},
     {0x0d70,0x0d78}, {0x0f2a,0x0f33}, {0x1369,0x137c}, {0x17f0,0x17f9}, {0x19da,0x19da}, {0x2070,0x2070}, {0x2074,0x2079}, {0x2080,0x2089},
     {0x2150,0x215f}, {0x2189,0x2189}, {0x2460,0x249b}, {0x24ea,0x24ff}, {0x2776,0x2793}, {0x2cfd,0x2cfd}, {0x3192,0x3195}, {0x3220,0x3229},
@@ -30236,26 +30236,26 @@ UnicodeCategoryRange unicode_No[] = {
     {0x1d360,0x1d378}, {0x1e8c7,0x1e8cf}, {0x1ec71,0x1ecab}, {0x1ecad,0x1ecaf}, {0x1ecb1,0x1ecb4}, {0x1ed01,0x1ed2d}, {0x1ed2f,0x1ed3d}, {0x1f100,0x1f10c}
 };
 
-size_t unicode_len_No = sizeof(unicode_No)/sizeof(unicode_No[0]);
+static const size_t unicode_len_No = sizeof(unicode_No)/sizeof(unicode_No[0]);
 
-UnicodeCategoryRange unicode_N[] = { {-1,-1} };
-size_t unicode_len_N = sizeof(unicode_N)/sizeof(unicode_N[0]);
+static const UnicodeCategoryRange unicode_N[] = { {-1,-1} };
+static const size_t unicode_len_N = sizeof(unicode_N)/sizeof(unicode_N[0]);
 
-UnicodeCategoryRange unicode_Pc[] = {
+static const UnicodeCategoryRange unicode_Pc[] = {
     {0x005f,0x005f}, {0x203f,0x2040}, {0x2054,0x2054}, {0xfe33,0xfe34}, {0xfe4d,0xfe4f}, {0xff3f,0xff3f}
 };
 
-size_t unicode_len_Pc = sizeof(unicode_Pc)/sizeof(unicode_Pc[0]);
+static const size_t unicode_len_Pc = sizeof(unicode_Pc)/sizeof(unicode_Pc[0]);
 
-UnicodeCategoryRange unicode_Pd[] = {
+static const UnicodeCategoryRange unicode_Pd[] = {
     {0x002d,0x002d}, {0x058a,0x058a}, {0x05be,0x05be}, {0x1400,0x1400}, {0x1806,0x1806}, {0x2010,0x2015}, {0x2e17,0x2e17}, {0x2e1a,0x2e1a},
     {0x2e3a,0x2e3b}, {0x2e40,0x2e40}, {0x2e5d,0x2e5d}, {0x301c,0x301c}, {0x3030,0x3030}, {0x30a0,0x30a0}, {0xfe31,0xfe32}, {0xfe58,0xfe58},
     {0xfe63,0xfe63}, {0xff0d,0xff0d}, {0x10d6e,0x10d6e}, {0x10ead,0x10ead}
 };
 
-size_t unicode_len_Pd = sizeof(unicode_Pd)/sizeof(unicode_Pd[0]);
+static const size_t unicode_len_Pd = sizeof(unicode_Pd)/sizeof(unicode_Pd[0]);
 
-UnicodeCategoryRange unicode_Ps[] = {
+static const UnicodeCategoryRange unicode_Ps[] = {
     {0x0028,0x0028}, {0x005b,0x005b}, {0x007b,0x007b}, {0x0f3a,0x0f3a}, {0x0f3c,0x0f3c}, {0x169b,0x169b}, {0x201a,0x201a}, {0x201e,0x201e},
     {0x2045,0x2045}, {0x207d,0x207d}, {0x208d,0x208d}, {0x2308,0x2308}, {0x230a,0x230a}, {0x2329,0x2329}, {0x2768,0x2768}, {0x276a,0x276a},
     {0x276c,0x276c}, {0x276e,0x276e}, {0x2770,0x2770}, {0x2772,0x2772}, {0x2774,0x2774}, {0x27c5,0x27c5}, {0x27e6,0x27e6}, {0x27e8,0x27e8},
@@ -30268,9 +30268,9 @@ UnicodeCategoryRange unicode_Ps[] = {
     {0xfe5b,0xfe5b}, {0xfe5d,0xfe5d}, {0xff08,0xff08}, {0xff3b,0xff3b}, {0xff5b,0xff5b}, {0xff5f,0xff5f}, {0xff62,0xff62}
 };
 
-size_t unicode_len_Ps = sizeof(unicode_Ps)/sizeof(unicode_Ps[0]);
+static const size_t unicode_len_Ps = sizeof(unicode_Ps)/sizeof(unicode_Ps[0]);
 
-UnicodeCategoryRange unicode_Pe[] = {
+static const UnicodeCategoryRange unicode_Pe[] = {
     {0x0029,0x0029}, {0x005d,0x005d}, {0x007d,0x007d}, {0x0f3b,0x0f3b}, {0x0f3d,0x0f3d}, {0x169c,0x169c}, {0x2046,0x2046}, {0x207e,0x207e},
     {0x208e,0x208e}, {0x2309,0x2309}, {0x230b,0x230b}, {0x232a,0x232a}, {0x2769,0x2769}, {0x276b,0x276b}, {0x276d,0x276d}, {0x276f,0x276f},
     {0x2771,0x2771}, {0x2773,0x2773}, {0x2775,0x2775}, {0x27c6,0x27c6}, {0x27e7,0x27e7}, {0x27e9,0x27e9}, {0x27eb,0x27eb}, {0x27ed,0x27ed},
@@ -30283,23 +30283,23 @@ UnicodeCategoryRange unicode_Pe[] = {
     {0xff09,0xff09}, {0xff3d,0xff3d}, {0xff5d,0xff5d}, {0xff60,0xff60}, {0xff63,0xff63}
 };
 
-size_t unicode_len_Pe = sizeof(unicode_Pe)/sizeof(unicode_Pe[0]);
+static const size_t unicode_len_Pe = sizeof(unicode_Pe)/sizeof(unicode_Pe[0]);
 
-UnicodeCategoryRange unicode_Pi[] = {
+static const UnicodeCategoryRange unicode_Pi[] = {
     {0x00ab,0x00ab}, {0x2018,0x2018}, {0x201b,0x201c}, {0x201f,0x201f}, {0x2039,0x2039}, {0x2e02,0x2e02}, {0x2e04,0x2e04}, {0x2e09,0x2e09},
     {0x2e0c,0x2e0c}, {0x2e1c,0x2e1c}, {0x2e20,0x2e20}
 };
 
-size_t unicode_len_Pi = sizeof(unicode_Pi)/sizeof(unicode_Pi[0]);
+static const size_t unicode_len_Pi = sizeof(unicode_Pi)/sizeof(unicode_Pi[0]);
 
-UnicodeCategoryRange unicode_Pf[] = {
+static const UnicodeCategoryRange unicode_Pf[] = {
     {0x00bb,0x00bb}, {0x2019,0x2019}, {0x201d,0x201d}, {0x203a,0x203a}, {0x2e03,0x2e03}, {0x2e05,0x2e05}, {0x2e0a,0x2e0a}, {0x2e0d,0x2e0d},
     {0x2e1d,0x2e1d}, {0x2e21,0x2e21}
 };
 
-size_t unicode_len_Pf = sizeof(unicode_Pf)/sizeof(unicode_Pf[0]);
+static const size_t unicode_len_Pf = sizeof(unicode_Pf)/sizeof(unicode_Pf[0]);
 
-UnicodeCategoryRange unicode_Po[] = {
+static const UnicodeCategoryRange unicode_Po[] = {
     {0x0021,0x0023}, {0x0025,0x0027}, {0x002a,0x002a}, {0x002c,0x002c}, {0x002e,0x002f}, {0x003a,0x003b}, {0x003f,0x0040}, {0x005c,0x005c},
     {0x00a1,0x00a1}, {0x00a7,0x00a7}, {0x00b6,0x00b7}, {0x00bf,0x00bf}, {0x037e,0x037e}, {0x0387,0x0387}, {0x055a,0x055f}, {0x0589,0x0589},
     {0x05c0,0x05c0}, {0x05c3,0x05c3}, {0x05c6,0x05c6}, {0x05f3,0x05f4}, {0x0609,0x060a}, {0x060c,0x060d}, {0x061b,0x061b}, {0x061d,0x061f},
@@ -30327,12 +30327,12 @@ UnicodeCategoryRange unicode_Po[] = {
     {0x1da87,0x1da8b}, {0x1e5ff,0x1e5ff}, {0x1e95e,0x1e95f}
 };
 
-size_t unicode_len_Po = sizeof(unicode_Po)/sizeof(unicode_Po[0]);
+static const size_t unicode_len_Po = sizeof(unicode_Po)/sizeof(unicode_Po[0]);
 
-UnicodeCategoryRange unicode_P[] = { {-1,-1} };
-size_t unicode_len_P = sizeof(unicode_P)/sizeof(unicode_P[0]);
+static const UnicodeCategoryRange unicode_P[] = { {-1,-1} };
+static const size_t unicode_len_P = sizeof(unicode_P)/sizeof(unicode_P[0]);
 
-UnicodeCategoryRange unicode_Sm[] = {
+static const UnicodeCategoryRange unicode_Sm[] = {
     {0x002b,0x002b}, {0x003c,0x003e}, {0x007c,0x007c}, {0x007e,0x007e}, {0x00ac,0x00ac}, {0x00b1,0x00b1}, {0x00d7,0x00d7}, {0x00f7,0x00f7},
     {0x03f6,0x03f6}, {0x0606,0x0608}, {0x2044,0x2044}, {0x2052,0x2052}, {0x207a,0x207c}, {0x208a,0x208c}, {0x2118,0x2118}, {0x2140,0x2144},
     {0x214b,0x214b}, {0x2190,0x2194}, {0x219a,0x219b}, {0x21a0,0x21a0}, {0x21a3,0x21a3}, {0x21a6,0x21a6}, {0x21ae,0x21ae}, {0x21ce,0x21cf},
@@ -30344,26 +30344,26 @@ UnicodeCategoryRange unicode_Sm[] = {
     {0x1d7a9,0x1d7a9}, {0x1d7c3,0x1d7c3}, {0x1db00,0x1db1c}, {0x1eef0,0x1eef1}, {0x1f8d0,0x1f8d8}
 };
 
-size_t unicode_len_Sm = sizeof(unicode_Sm)/sizeof(unicode_Sm[0]);
+static const size_t unicode_len_Sm = sizeof(unicode_Sm)/sizeof(unicode_Sm[0]);
 
-UnicodeCategoryRange unicode_Sc[] = {
+static const UnicodeCategoryRange unicode_Sc[] = {
     {0x0024,0x0024}, {0x00a2,0x00a5}, {0x058f,0x058f}, {0x060b,0x060b}, {0x07fe,0x07ff}, {0x09f2,0x09f3}, {0x09fb,0x09fb}, {0x0af1,0x0af1},
     {0x0bf9,0x0bf9}, {0x0e3f,0x0e3f}, {0x17db,0x17db}, {0x20a0,0x20c4}, {0xa838,0xa838}, {0xfdfc,0xfdfc}, {0xfe69,0xfe69}, {0xff04,0xff04},
     {0xffe0,0xffe1}, {0xffe5,0xffe6}, {0x11fdd,0x11fe0}, {0x1e2ff,0x1e2ff}, {0x1ecb0,0x1ecb0}
 };
 
-size_t unicode_len_Sc = sizeof(unicode_Sc)/sizeof(unicode_Sc[0]);
+static const size_t unicode_len_Sc = sizeof(unicode_Sc)/sizeof(unicode_Sc[0]);
 
-UnicodeCategoryRange unicode_Sk[] = {
+static const UnicodeCategoryRange unicode_Sk[] = {
     {0x005e,0x005e}, {0x0060,0x0060}, {0x00a8,0x00a8}, {0x00af,0x00af}, {0x00b4,0x00b4}, {0x00b8,0x00b8}, {0x02c2,0x02c5}, {0x02d2,0x02df},
     {0x02e5,0x02eb}, {0x02ed,0x02ed}, {0x02ef,0x02ff}, {0x0375,0x0375}, {0x0384,0x0385}, {0x0888,0x0888}, {0x1fbd,0x1fbd}, {0x1fbf,0x1fc1},
     {0x1fcd,0x1fcf}, {0x1fdd,0x1fdf}, {0x1fed,0x1fef}, {0x1ffd,0x1ffe}, {0x309b,0x309c}, {0xa700,0xa716}, {0xa720,0xa721}, {0xa789,0xa78a},
     {0xab5b,0xab5b}, {0xab6a,0xab6b}, {0xfbb2,0xfbc2}, {0xff3e,0xff3e}, {0xff40,0xff40}, {0xffe3,0xffe3}, {0x10ec9,0x10eca}, {0x1f3fb,0x1f3ff}
 };
 
-size_t unicode_len_Sk = sizeof(unicode_Sk)/sizeof(unicode_Sk[0]);
+static const size_t unicode_len_Sk = sizeof(unicode_Sk)/sizeof(unicode_Sk[0]);
 
-UnicodeCategoryRange unicode_So[] = {
+static const UnicodeCategoryRange unicode_So[] = {
     {0x00a6,0x00a6}, {0x00a9,0x00a9}, {0x00ae,0x00ae}, {0x00b0,0x00b0}, {0x0482,0x0482}, {0x058d,0x058e}, {0x060e,0x060f}, {0x06de,0x06de},
     {0x06e9,0x06e9}, {0x06fd,0x06fe}, {0x07f6,0x07f6}, {0x09fa,0x09fa}, {0x0b70,0x0b70}, {0x0bf3,0x0bf8}, {0x0bfa,0x0bfa}, {0x0c7f,0x0c7f},
     {0x0d4f,0x0d4f}, {0x0d79,0x0d79}, {0x0f01,0x0f03}, {0x0f13,0x0f13}, {0x0f15,0x0f17}, {0x0f1a,0x0f1f}, {0x0f34,0x0f34}, {0x0f36,0x0f36},
@@ -30391,57 +30391,57 @@ UnicodeCategoryRange unicode_So[] = {
     {0x1fb94,0x1fbef}, {0x1fbfa,0x1fbfa}
 };
 
-size_t unicode_len_So = sizeof(unicode_So)/sizeof(unicode_So[0]);
+static const size_t unicode_len_So = sizeof(unicode_So)/sizeof(unicode_So[0]);
 
-UnicodeCategoryRange unicode_S[] = { {-1,-1} };
-size_t unicode_len_S = sizeof(unicode_S)/sizeof(unicode_S[0]);
+static const UnicodeCategoryRange unicode_S[] = { {-1,-1} };
+static const size_t unicode_len_S = sizeof(unicode_S)/sizeof(unicode_S[0]);
 
-UnicodeCategoryRange unicode_Zs[] = {
+static const UnicodeCategoryRange unicode_Zs[] = {
     {0x0020,0x0020}, {0x00a0,0x00a0}, {0x1680,0x1680}, {0x2000,0x200a}, {0x202f,0x202f}, {0x205f,0x205f}, {0x3000,0x3000}
 };
 
-size_t unicode_len_Zs = sizeof(unicode_Zs)/sizeof(unicode_Zs[0]);
+static const size_t unicode_len_Zs = sizeof(unicode_Zs)/sizeof(unicode_Zs[0]);
 
-UnicodeCategoryRange unicode_Zl[] = {
+static const UnicodeCategoryRange unicode_Zl[] = {
     {0x2028,0x2028}
 };
 
-size_t unicode_len_Zl = sizeof(unicode_Zl)/sizeof(unicode_Zl[0]);
+static const size_t unicode_len_Zl = sizeof(unicode_Zl)/sizeof(unicode_Zl[0]);
 
-UnicodeCategoryRange unicode_Zp[] = {
+static const UnicodeCategoryRange unicode_Zp[] = {
     {0x2029,0x2029}
 };
 
-size_t unicode_len_Zp = sizeof(unicode_Zp)/sizeof(unicode_Zp[0]);
+static const size_t unicode_len_Zp = sizeof(unicode_Zp)/sizeof(unicode_Zp[0]);
 
-UnicodeCategoryRange unicode_Z[] = { {-1,-1} };
-size_t unicode_len_Z = sizeof(unicode_Z)/sizeof(unicode_Z[0]);
+static const UnicodeCategoryRange unicode_Z[] = { {-1,-1} };
+static const size_t unicode_len_Z = sizeof(unicode_Z)/sizeof(unicode_Z[0]);
 
-UnicodeCategoryRange unicode_Cc[] = {
+static const UnicodeCategoryRange unicode_Cc[] = {
     {0x0000,0x001f}, {0x007f,0x009f}
 };
 
-size_t unicode_len_Cc = sizeof(unicode_Cc)/sizeof(unicode_Cc[0]);
+static const size_t unicode_len_Cc = sizeof(unicode_Cc)/sizeof(unicode_Cc[0]);
 
-UnicodeCategoryRange unicode_Cf[] = {
+static const UnicodeCategoryRange unicode_Cf[] = {
     {0x00ad,0x00ad}, {0x0600,0x0605}, {0x061c,0x061c}, {0x06dd,0x06dd}, {0x070f,0x070f}, {0x0890,0x0891}, {0x08e2,0x08e2}, {0x180e,0x180e},
     {0x200b,0x200f}, {0x202a,0x202e}, {0x2060,0x2064}, {0x2066,0x206f}, {0xfeff,0xfeff}, {0xfff9,0xfffb}, {0x110bd,0x110bd}, {0x110cd,0x110cd},
     {0x13430,0x1343f}, {0x1bca0,0x1bca3}, {0x1d173,0x1d17a}, {0xe0001,0xe0001}, {0xe0020,0xe007f}
 };
 
-size_t unicode_len_Cf = sizeof(unicode_Cf)/sizeof(unicode_Cf[0]);
+static const size_t unicode_len_Cf = sizeof(unicode_Cf)/sizeof(unicode_Cf[0]);
 
-UnicodeCategoryRange unicode_Cs[] = {
+static const UnicodeCategoryRange unicode_Cs[] = {
     {0xd800,0xdfff}
 };
-size_t unicode_len_Cs = sizeof(unicode_Cs)/sizeof(unicode_Cs[0]);
+static const size_t unicode_len_Cs = sizeof(unicode_Cs)/sizeof(unicode_Cs[0]);
 
-UnicodeCategoryRange unicode_Co[] = {
+static const UnicodeCategoryRange unicode_Co[] = {
     {0xe000,0xf8ff}, {0xf0000,0x10ffff}
 };
-size_t unicode_len_Co = sizeof(unicode_Co)/sizeof(unicode_Co[0]);
+static const size_t unicode_len_Co = sizeof(unicode_Co)/sizeof(unicode_Co[0]);
 
-UnicodeCategoryRange unicode_Cn[] = {
+static const UnicodeCategoryRange unicode_Cn[] = {
     {0x0378,0x0379}, {0x0380,0x0383}, {0x038b,0x038b}, {0x038d,0x038d}, {0x03a2,0x03a2}, {0x0530,0x0530}, {0x0557,0x0557}, {0x0590,0x0590},
     {0x05ca,0x05cf}, {0x05eb,0x05ee}, {0x05f5,0x05ff}, {0x070e,0x070e}, {0x074b,0x074c}, {0x07b2,0x07bf}, {0x07fb,0x07fc}, {0x082e,0x082f},
     {0x083f,0x083f}, {0x085c,0x085d}, {0x085f,0x085f}, {0x086b,0x086f}, {0x0892,0x0896}, {0x0984,0x0984}, {0x098d,0x098e}, {0x0991,0x0992},
@@ -30535,12 +30535,12 @@ UnicodeCategoryRange unicode_Cn[] = {
     {0x1fbfb,0x1ffff}, {0x2a6e0,0x2a6ff}, {0x2b81f,0x2b81f}, {0x2ceae,0x2ceaf}, {0x2ebe1,0x2ebef}, {0x2ee5e,0x2f7ff}, {0x2fa1e,0x2ffff}, {0x3134b,0x3134f},
     {0x3347a,0x3cfff}, {0x3fc40,0xe0000}, {0xe0002,0xe001f}, {0xe0080,0xe00ff}, {0xe01f0,0xeffff}, {0xffffe,0xfffff}, {0x10fffe,0x10ffff}
 };
-size_t unicode_len_Cn = sizeof(unicode_Cn)/sizeof(unicode_Cn[0]);
+static const size_t unicode_len_Cn = sizeof(unicode_Cn)/sizeof(unicode_Cn[0]);
 
-UnicodeCategoryRange unicode_C[] = { {-1,-1} };
-size_t unicode_len_C = sizeof(unicode_C)/sizeof(unicode_C[0]);
+static const UnicodeCategoryRange unicode_C[] = { {-1,-1} };
+static const size_t unicode_len_C = sizeof(unicode_C)/sizeof(unicode_C[0]);
 
-const char **unicode_lookup_category_parts(const char *category)
+const char *const *unicode_lookup_category_parts(const char *category)
 {
 #define X(cat,name,strings,explanation) \
     if (!strcmp(category, #cat)) return unicode_category_##cat;
@@ -30549,7 +30549,7 @@ UNICODE_CATEGORIES
     return NULL;
 }
 
-bool unicode_get_category_part(const char *part, UnicodeCategoryRange **out, size_t *out_len)
+bool unicode_get_category_part(const char *part, const UnicodeCategoryRange **out, size_t *out_len)
 {
 #define X(cat,name,strings,explanation) \
     if (!strcmp(part, #cat)) \
@@ -30563,7 +30563,7 @@ UNICODE_CATEGORIES
     return false;
 }
 
-bool category_has_code(int code, UnicodeCategoryRange *cat, size_t cat_len)
+bool category_has_code(int code, const UnicodeCategoryRange *cat, size_t cat_len)
 {
     // The ranges cat[lo] to cat[hi-1] remain.
     size_t lo = 0;

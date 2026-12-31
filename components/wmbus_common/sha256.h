@@ -34,7 +34,7 @@ typedef struct
 struct SHA256_HASH
 {
     uint8_t      bytes [SHA256_HASH_SIZE];
-    bool operator == (const SHA256_HASH&o) { return !memcmp(bytes, o.bytes, SHA256_HASH_SIZE); }
+    bool operator == (const SHA256_HASH&o) const { return !memcmp(bytes, o.bytes, SHA256_HASH_SIZE); }
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

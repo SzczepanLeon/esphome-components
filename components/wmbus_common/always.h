@@ -22,7 +22,4 @@
 
 typedef unsigned char uchar;
 
-#define call(A,B) ([&](){A->B();})
-#define calll(A,B,T) ([&](T t){A->B(t);})
-
 #endif // ALWAYS_H

@@ -571,7 +571,7 @@ string strWithUnitLowerCase(double v, Unit u)
 
 string valueToString(double v, Unit u, int decimals)
 {
-    if (::isnan(v))
+    if (std::isnan(v))
     {
         return "null";
     }
