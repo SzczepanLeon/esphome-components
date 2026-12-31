@@ -23,6 +23,12 @@
 #include<vector>
 #include<cstdint>
 
+// Undefine ESP-IDF / sys/param.h HZ macro so Unit::HZ can be declared cleanly
+// when components like time/sntp pull <sys/param.h> into the precompiled header.
+#ifdef HZ
+#undef HZ
+#endif
+
 // A named quantity has a preferred unit,
 // ie Volume has m3 (cubic meters) Energy has kwh, Power has kw.
 // We search for quantities in the mbus telegrams instead of
